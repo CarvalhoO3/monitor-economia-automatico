@@ -1,0 +1,2 @@
+﻿defasagem_meses,meses,correlacao_pandas,correlacao_sql,confere,inclinacao,intercepto,r2,anos_por_amostra_min,anos_por_amostra_max,r_anual_min,r_anual_max,ic95_n,ic95_baixo,ic95_alto
+7,176,0.7117,0.712,True,0.1668,0.043,0.5065,14,15,0.654,0.764,14,0.291,0.902

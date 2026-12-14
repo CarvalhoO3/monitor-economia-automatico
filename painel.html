@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor da economia: juros, inadimplência e endividamento | Luan Carvalho</title>
+<meta name="description" content="Painel que se atualiza sozinho com a API do Banco Central: a Selic subiu 4,50 pontos e a inadimplência das pessoas físicas no crédito livre chegou a 8,20% em out/26.">
+<meta name="theme-color" content="#ECEEE9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='16' width='6' height='12' fill='%2318202D'/%3E%3Crect x='13' y='9' width='6' height='19' fill='%23F2C230'/%3E%3Crect x='22' y='4' width='6' height='24' fill='%2318202D'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
+<style>
+/* Mesma família visual do portfólio (carvalhoo3.github.io): papel frio, tinta grafite,
+   cobalto para ação e marca-texto amarelo só no dado que importa.
+   Detalhe próprio deste painel: o "carimbo da carga", a ficha da última execução do pipeline. */
+:root {
+  --papel: #ECEEE9;
+  --papel-2: #E1E5DE;
+  --folha: #F7F8F5;
+  --tinta: #18202D;
+  --grafite: #475163;
+  --linha: rgba(24, 32, 45, 0.16);
+  --linha-forte: rgba(24, 32, 45, 0.32);
+  --cobalto: #2B45D8;
+  --cobalto-escuro: #1F34AE;
+  --marca-texto: #F2C230;
+  --abaixo: #7D8696;
+  --faixa-alta: rgba(43, 69, 216, 0.08);
+  --ok: #1E7A4C;
+
+  --fonte: "Schibsted Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --texto: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --pequeno: 0.875rem;
+  --mini: 0.8125rem;
+  --titulo: clamp(1.75rem, 1.3rem + 2vw, 2.75rem);
+  --display: clamp(2.25rem, 1.4rem + 3.6vw, 4.25rem);
+  --numero: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+
+  --margem: clamp(1rem, 0.5rem + 2.6vw, 3rem);
+  --largura: 78rem;
+  --espaco-secao: clamp(3.5rem, 2.5rem + 4vw, 6.5rem);
+  --raio: 6px;
+
+  --saida: cubic-bezier(0.16, 1, 0.3, 1);
+  --rapido: 180ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
+body {
+  margin: 0; background: var(--papel); color: var(--tinta);
+  font-family: var(--fonte); font-size: var(--texto); line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+td.num, .tab { font-variant-numeric: tabular-nums; }
+::selection { background: var(--marca-texto); color: var(--tinta); }
+a { color: var(--cobalto); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { color: var(--cobalto-escuro); text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--cobalto); outline-offset: 3px; border-radius: 2px; }
+h1, h2, h3 { margin: 0; line-height: 1.08; font-weight: 750; letter-spacing: -0.025em; text-wrap: balance; }
+p { margin: 0 0 1em; max-width: 64ch; text-wrap: pretty; }
+.pular { position: absolute; left: 1rem; top: -4rem; z-index: 30; background: var(--tinta); color: var(--papel); padding: 0.75rem 1rem; text-decoration: none; }
+.pular:focus { top: 1rem; color: var(--papel); }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Cabeçalho */
+.cabecalho {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.4rem var(--margem);
+  background: color-mix(in srgb, var(--papel) 86%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--linha);
+}
+.marca { display: inline-flex; align-items: center; gap: 0.55rem; min-height: 44px; color: var(--tinta); text-decoration: none; font-weight: 700; white-space: nowrap; }
+.marca:hover { color: var(--tinta); }
+.marca small { font-size: 1em; font-weight: 500; color: var(--grafite); }
+.cabecalho nav ul { display: flex; margin: 0; padding: 0; list-style: none; }
+.cabecalho nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.7rem; color: var(--tinta); text-decoration: none; font-size: var(--pequeno); font-weight: 550; }
+.cabecalho nav a:hover { color: var(--cobalto); text-decoration: underline; }
+.nav-secao { display: none; }
+@media (min-width: 56rem) { .nav-secao { display: list-item; } }
+@media (max-width: 24rem) { .marca small { display: none; } }
+
+.miolo { max-width: var(--largura); margin: 0 auto; padding: 0 var(--margem); }
+
+/* Topo */
+.topo { padding: clamp(2rem, 1.5rem + 3vw, 4rem) 0 0; }
+.sobrelinha { max-width: none; margin: 0 0 0.9rem; font-size: var(--pequeno); font-weight: 600; color: var(--grafite); }
+.topo h1 { font-size: var(--display); letter-spacing: -0.045em; line-height: 0.98; max-width: 19ch; margin-bottom: 1.1rem; }
+.lide { font-size: clamp(1.0625rem, 0.95rem + 0.6vw, 1.3125rem); line-height: 1.45; max-width: 54ch; }
+.grifo {
+  background: linear-gradient(transparent 58%, var(--marca-texto) 58%, var(--marca-texto) 92%, transparent 92%);
+  padding: 0 0.06em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+
+/* Assinatura: o carimbo da última carga */
+.carimbo {
+  display: grid; gap: 0.75rem; margin: 2rem 0 0; padding: 1rem 1.1rem;
+  background: var(--folha); border: 1px solid var(--linha); border-left: 4px solid var(--tinta); border-radius: var(--raio);
+}
+.carimbo-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+.carimbo-topo strong { font-size: 1.0625rem; }
+.carimbo-topo span { font-size: var(--mini); color: var(--grafite); }
+.carimbo-topo .estado, .estado { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--mini); font-weight: 700; color: var(--ok); }
+.estado::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: currentColor; }
+.carimbo-topo .estado.falha { color: #A3271B; }
+.fichas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.fichas li { display: grid; gap: 0.1rem; padding: 0.55rem 0.7rem; background: var(--papel); border-radius: 4px; font-size: var(--mini); line-height: 1.35; }
+.fichas b { font-size: var(--pequeno); }
+.fichas span { color: var(--grafite); }
+
+/* Indicadores */
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); margin: 2rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--linha); }
+.indicadores li { display: grid; gap: 0.3rem; align-content: start; padding: 1.25rem 1.25rem 1.25rem 0; border-bottom: 1px solid var(--linha); }
+.ind-rotulo { font-size: var(--pequeno); font-weight: 600; color: var(--grafite); }
+.ind-valor { font-size: var(--numero); font-weight: 750; letter-spacing: -0.04em; line-height: 1; }
+.ind-valor small { font-size: 0.5em; letter-spacing: 0; font-weight: 600; margin-left: 0.15em; }
+.ind-var { font-size: var(--pequeno); font-weight: 700; }
+.ind-contexto { font-size: var(--mini); color: var(--grafite); line-height: 1.45; max-width: 30ch; }
+.destaque .ind-valor { background: linear-gradient(transparent 62%, var(--marca-texto) 62%); width: fit-content; padding-right: 0.1em; }
+
+/* Seções */
+.secao { display: grid; gap: 1.25rem 2.5rem; padding-top: var(--espaco-secao); }
+.secao-cabeca .num { display: block; font-size: var(--pequeno); font-weight: 700; color: var(--cobalto); margin-bottom: 0.5rem; }
+.secao-cabeca h2 { font-size: var(--titulo); margin-bottom: 0.9rem; }
+.resposta { font-size: 1.0625rem; line-height: 1.5; max-width: 38ch; }
+.secao-cabeca .apoio { font-size: var(--pequeno); color: var(--grafite); max-width: 40ch; }
+@media (min-width: 62rem) {
+  .secao { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+  .secao-cabeca { position: sticky; top: 5rem; align-self: start; }
+}
+.painel { background: var(--folha); border: 1px solid var(--linha); border-radius: var(--raio); padding: clamp(1rem, 0.75rem + 1vw, 1.5rem); min-width: 0; }
+.painel-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-bottom: 1rem; }
+.painel-titulo { margin: 0 0 0.5rem; font-size: var(--pequeno); font-weight: 650; max-width: none; }
+.painel-titulo span { display: block; font-weight: 450; color: var(--grafite); }
+
+/* Controles */
+.controles { display: grid; gap: 0.6rem; margin-bottom: 1rem; }
+.alternar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.alternar legend { float: left; margin-right: 0.4rem; padding: 0; font-size: var(--mini); font-weight: 650; color: var(--grafite); }
+.chip {
+  min-height: 44px; padding: 0 0.75rem; border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--tinta) 40%, transparent); background: transparent; color: var(--tinta);
+  font: inherit; font-size: var(--mini); font-weight: 600; cursor: pointer;
+  transition: background-color var(--rapido) var(--saida), color var(--rapido) var(--saida), transform var(--rapido) var(--saida), border-color var(--rapido);
+}
+.chip:hover { border-color: var(--tinta); }
+.chip:active { transform: scale(0.97); }
+.chip[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.opcao { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-size: var(--mini); color: var(--grafite); cursor: pointer; }
+.opcao input { width: 1.1rem; height: 1.1rem; accent-color: var(--cobalto); margin: 0; }
+
+/* Gráficos em SVG */
+.grafico { position: relative; width: 100%; }
+.grafico svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.grafico svg:focus-visible { outline-offset: 6px; }
+.grafico text { font-family: var(--fonte); fill: var(--grafite); font-size: 12px; }
+.grafico .rot-forte { fill: var(--tinta); font-weight: 700; font-size: 13px; }
+.grafico .grade { stroke: var(--linha); stroke-width: 1; }
+.grafico .zero { stroke: var(--tinta); stroke-width: 1; }
+.grafico .faixa { fill: var(--faixa-alta); }
+.grafico .traco { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.grafico .mira { stroke: var(--tinta); stroke-width: 1; stroke-dasharray: 3 3; }
+.desenho { stroke-dasharray: var(--comp); stroke-dashoffset: var(--comp); animation: tracar 1100ms var(--saida) forwards; }
+@keyframes tracar { to { stroke-dashoffset: 0; } }
+.coluna-svg { transition: opacity var(--rapido); }
+.resumo { margin: 0.75rem 0 0; font-size: var(--pequeno); color: var(--grafite); max-width: none; }
+.resumo strong { color: var(--tinta); }
+.legenda { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin: 0.75rem 0 0; padding: 0; list-style: none; font-size: var(--mini); color: var(--grafite); }
+.legenda li { display: inline-flex; align-items: center; gap: 0.45rem; }
+.legenda i { display: inline-block; width: 1.1rem; height: 0.7rem; border-radius: 2px; }
+.legenda i.linha-leg { height: 3px; border-radius: 2px; }
+
+/* Dica flutuante */
+.dica {
+  position: fixed; z-index: 40; left: 0; top: 0; pointer-events: none; max-width: min(18rem, calc(100vw - 2rem));
+  padding: 0.6rem 0.75rem; border-radius: var(--raio); background: var(--tinta); color: var(--papel);
+  font-size: var(--mini); line-height: 1.45; box-shadow: 0 8px 24px rgba(24, 32, 45, 0.22);
+  opacity: 0; transition: opacity 120ms;
+}
+.dica.visivel { opacity: 1; }
+.dica b { display: block; font-size: var(--pequeno); margin-bottom: 0.15rem; }
+
+/* Tabelas */
+.tabela-rolagem { overflow: auto; max-height: 30rem; border: 1px solid var(--linha); border-radius: 4px; background: var(--folha); }
+table { width: 100%; border-collapse: collapse; font-size: var(--mini); }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--papel-2); text-align: left; font-weight: 650; color: var(--grafite); line-height: 1.25; padding: 0; border-bottom: 1px solid var(--linha-forte); }
+th button, th .th-texto { display: flex; align-items: center; gap: 0.3rem; width: 100%; min-height: 44px; padding: 0.35rem 0.55rem; text-align: inherit; border: 0; background: transparent; font: inherit; color: inherit; }
+th button { cursor: pointer; }
+th button:hover, th[aria-sort] button { color: var(--tinta); }
+th .seta { display: inline-block; width: 0.8em; font-size: 0.8em; }
+th.num, td.num { text-align: right; }
+th.num button, th.num .th-texto { justify-content: flex-end; }
+td { padding: 0.5rem 0.55rem; border-bottom: 1px solid var(--linha); vertical-align: middle; white-space: nowrap; }
+tbody tr:hover { background: var(--papel); }
+tr.atual td { font-weight: 700; }
+tr.atual td:first-child { box-shadow: inset 4px 0 0 var(--marca-texto); }
+.nota-tabela { margin: 0.75rem 0 0; font-size: 0.75rem; color: var(--grafite); max-width: none; }
+details.ver-tabela { margin-top: 1rem; border-top: 1px solid var(--linha); }
+details.ver-tabela summary { display: flex; align-items: center; min-height: 44px; font-size: var(--pequeno); font-weight: 600; color: var(--cobalto); cursor: pointer; }
+details.ver-tabela summary:hover { text-decoration: underline; }
+
+/* Pipeline */
+.fluxo { display: grid; gap: 0; margin: 0 0 1.25rem; padding: 0; list-style: none; counter-reset: passo; }
+.fluxo li { position: relative; display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 0.75rem; padding: 0 0 1rem; }
+.fluxo li::before {
+  counter-increment: passo; content: counter(passo);
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: var(--tinta); color: var(--papel); font-weight: 700; font-size: var(--pequeno); grid-row: span 2;
+}
+.fluxo li::after { content: ""; position: absolute; left: calc(1.125rem - 1px); top: 2.4rem; bottom: 0.15rem; border-left: 2px dashed var(--linha-forte); }
+.fluxo li:last-child::after { display: none; }
+.fluxo b { display: block; line-height: 1.3; padding-top: 0.35rem; }
+.fluxo span { font-size: var(--pequeno); color: var(--grafite); line-height: 1.45; }
+.fluxo code, .feito code { font-size: 0.85em; background: var(--papel-2); padding: 0.05em 0.3em; border-radius: 3px; }
+.regras { margin: 1rem 0 0; padding-left: 1.1rem; font-size: var(--pequeno); color: var(--grafite); }
+.regras li { margin-bottom: 0.3rem; }
+
+/* Conclusões */
+.achados { margin: 0; padding: 0; list-style: none; counter-reset: achado; display: grid; gap: 0; }
+.achados li { position: relative; padding: 1rem 0 1rem 2.5rem; border-top: 1px solid var(--linha); font-size: var(--pequeno); line-height: 1.55; max-width: 72ch; }
+.achados li::before { counter-increment: achado; content: counter(achado); position: absolute; left: 0; top: 1rem; font-weight: 750; color: var(--cobalto); }
+
+/* Imagens de reserva: aparecem só sem JavaScript */
+.reserva-img { display: block; width: 100%; height: auto; border-radius: 4px; outline: 1px solid rgba(0, 0, 0, 0.1); outline-offset: -1px; }
+.com-js .reserva-img { display: none; }
+
+/* Como foi feito */
+.feito { display: grid; margin: 0; }
+.feito > div { display: grid; gap: 0.2rem 2rem; padding: 1rem 0; border-top: 1px solid var(--linha); }
+.feito > div:last-child { border-bottom: 1px solid var(--linha); }
+.feito dt { font-weight: 700; }
+.feito dd { margin: 0; color: var(--grafite); }
+@media (min-width: 40rem) { .feito > div { grid-template-columns: 9rem 1fr; } }
+.acoes { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
+.botao {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 1.15rem;
+  border: 1.5px solid var(--tinta); border-radius: 999px; color: var(--tinta); background: transparent;
+  font-weight: 600; font-size: var(--pequeno); text-decoration: none;
+  transition: background-color var(--rapido) var(--saida), color var(--rapido) var(--saida), transform var(--rapido) var(--saida);
+}
+.botao:hover { background: var(--tinta); color: var(--papel); text-decoration: none; }
+.botao:active { transform: scale(0.97); }
+.botao-principal { background: var(--cobalto); border-color: var(--cobalto); color: #fff; }
+.botao-principal:hover { background: var(--cobalto-escuro); border-color: var(--cobalto-escuro); color: #fff; }
+.rodape { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; margin-top: var(--espaco-secao); padding: 1.5rem 0 2rem; border-top: 1px solid var(--linha); color: var(--grafite); font-size: var(--mini); }
+.rodape p { margin: 0; max-width: 70ch; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+}
+@media print {
+  .cabecalho, .alternar, .acoes, .opcao { display: none; }
+  .tabela-rolagem { max-height: none; overflow: visible; }
+}
+</style>
+<noscript><style>.so-com-js { display: none !important; }</style></noscript>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="cabecalho">
+  <a class="marca" href="https://carvalhoo3.github.io/" aria-label="Luan Carvalho, voltar ao portfólio">
+    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="16" width="6" height="12" fill="currentColor"/><rect x="13" y="9" width="6" height="19" fill="#F2C230"/><rect x="22" y="4" width="6" height="24" fill="currentColor"/></svg>
+    <span>Luan Carvalho <small>· portfólio</small></span>
+  </a>
+  <nav aria-label="Seções do painel">
+    <ul>
+      <li class="nav-secao"><a href="#serie">Série</a></li>
+      <li class="nav-secao"><a href="#ciclos">Ciclos</a></li>
+      <li class="nav-secao"><a href="#defasagem">Defasagem</a></li>
+      <li class="nav-secao"><a href="#pipeline">Pipeline</a></li>
+      <li><a href="https://github.com/CarvalhoO3/monitor-economia-automatico">Código</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="conteudo" class="miolo">
+  <section class="topo" aria-labelledby="titulo">
+    <p class="sobrelinha">Painel que se refaz sozinho toda segunda, com dados do Banco Central</p>
+    <h1 id="titulo">Os juros subiram, e a inadimplência das famílias veio meses depois</h1>
+    <p class="lide">A meta Selic subiu 4,50 pontos entre set/24 e jun/25. No crédito livre das pessoas físicas, a inadimplência foi de 5,65% para <span class="grifo">8,20% em out/26</span>, o maior nível desde o início da série, em mar/11.</p>
+
+    <div class="carimbo" role="group" aria-labelledby="carimbo-titulo">
+      <div class="carimbo-topo">
+        <strong id="carimbo-titulo">Última atualização: 07/12/2026</strong>
+        <span class="estado" id="estado-carga">carga ok</span>
+        <span>9.476 linhas no banco · na última carga: 0 novas, 0 revisadas, 2 datas futuras descartadas</span>
+      </div>
+      <ul class="fichas so-com-js" id="fichas" aria-label="Situação de cada série na última carga"></ul>
+    </div>
+
+    <ul class="indicadores" aria-label="Indicadores mais recentes">
+      <li><span class="ind-rotulo">Meta Selic</span><span class="ind-valor">13,75<small>% a.a.</small></span><span class="ind-var">-1,25 ponto em 12 meses</span><span class="ind-contexto">Em dez/26. Chegou a 15,00% em jun/25; cortes desde mar/26.</span></li>
+      <li><span class="ind-rotulo">Atividade (IBC-Br dessazonalizado)</span><span class="ind-valor">109,8</span><span class="ind-var">+0,9% em 12 meses</span><span class="ind-contexto">Em set/26. Índice, 2002 = 100; pico de 111,3 em mai/26.</span></li>
+      <li class="destaque"><span class="ind-rotulo">Inadimplência PF, crédito livre</span><span class="ind-valor">8,20<small>%</small></span><span class="ind-var">+1,34 pontos em 12 meses</span><span class="ind-contexto">Em out/26. Parte da carteira com atraso acima de 90 dias.</span></li>
+      <li><span class="ind-rotulo">Endividamento das famílias</span><span class="ind-valor">50,0<small>%</small></span><span class="ind-var">+0,9 ponto em 12 meses</span><span class="ind-contexto">Em set/26. Dívida com o sistema financeiro sobre a renda de 12 meses.</span></li>
+    </ul>
+  </section>
+
+  <section class="secao" id="serie" aria-labelledby="s1">
+    <div class="secao-cabeca">
+      <span class="num">Série histórica</span>
+      <h2 id="s1">Como cada indicador andou?</h2>
+      <p class="resposta">Escolha o indicador e o período. As faixas azuis marcam os ciclos de alta da Selic; embaixo, a Selic do mesmo período para comparar.</p>
+      <p class="apoio">A Selic é diária (fica a meta do fim de cada mês). As outras séries são mensais e saem com atraso: o último dado de cada uma aparece no carimbo acima.</p>
+    </div>
+    <div class="painel">
+      <div class="controles so-com-js">
+        <fieldset class="alternar" id="esc-ind">
+          <legend>Indicador</legend>
+          <button type="button" class="chip" data-valor="inadimplencia" aria-pressed="true">Inadimplência</button>
+          <button type="button" class="chip" data-valor="selic" aria-pressed="false">Selic</button>
+          <button type="button" class="chip" data-valor="ibc_br" aria-pressed="false">IBC-Br</button>
+          <button type="button" class="chip" data-valor="endividamento" aria-pressed="false">Endividamento</button>
+        </fieldset>
+        <fieldset class="alternar" id="esc-periodo">
+          <legend>Período</legend>
+          <button type="button" class="chip" data-valor="24" aria-pressed="false">2 anos</button>
+          <button type="button" class="chip" data-valor="60" aria-pressed="true">5 anos</button>
+          <button type="button" class="chip" data-valor="120" aria-pressed="false">10 anos</button>
+          <button type="button" class="chip" data-valor="0" aria-pressed="false">Tudo</button>
+        </fieldset>
+        <label class="opcao"><input type="checkbox" id="mostra-faixas" checked> Marcar os ciclos de alta da Selic</label>
+      </div>
+      <p class="painel-titulo so-com-js" id="serie-titulo"></p>
+      <div class="grafico so-com-js" id="graf-serie"></div>
+      <p class="resumo so-com-js" id="serie-resumo" aria-live="polite"></p>
+      <ul class="legenda so-com-js" id="serie-legenda"></ul>
+      <img class="reserva-img" src="graficos/historico.png" alt="Selic, IBC-Br, inadimplência e endividamento desde 2011, com os ciclos de alta marcados" loading="lazy">
+      <details class="ver-tabela so-com-js">
+        <summary>Ver os números do período em tabela</summary>
+        <div class="tabela-rolagem" tabindex="0" role="region" aria-label="Valores mensais do período, com rolagem">
+          <table id="tab-serie">
+            <caption class="so-leitor">Valores mensais do indicador escolhido e da meta Selic, do mais recente para o mais antigo.</caption>
+            <thead><tr>
+              <th scope="col"><span class="th-texto">Mês</span></th>
+              <th scope="col" class="num"><span class="th-texto" id="tab-serie-col">Valor</span></th>
+              <th scope="col" class="num"><span class="th-texto">Variação em 12 meses</span></th>
+              <th scope="col" class="num"><span class="th-texto">Meta Selic (%)</span></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="secao" id="ciclos" aria-labelledby="s2">
+    <div class="secao-cabeca">
+      <span class="num">Pergunta 1</span>
+      <h2 id="s2">Quanto a Selic subiu, e o que a inadimplência fez depois?</h2>
+      <p class="resposta">No ciclo atual a Selic subiu <strong>4,50 pontos</strong> (10,50% para 15,00%). A inadimplência subiu <strong>2,55 pontos</strong> em 26 meses, de 5,65% para 8,20%.</p>
+      <p class="apoio">No ciclo que começou em mar/21 (alta de 11,75 pontos), a inadimplência foi de 4,13% para 6,47% em 27 meses; no de abr/13 (alta de 7,00 pontos), ela não passou dos 6,64% do início nos 36 meses seguintes. Nem toda alta de juros veio acompanhada de alta da inadimplência.</p>
+    </div>
+    <div class="painel">
+      <p class="painel-titulo">Inadimplência PF no crédito livre depois de cada ciclo de alta<span>Diferença em pontos percentuais contra o mês anterior à primeira alta. Passe o mouse ou toque no gráfico; use as setas no teclado.</span></p>
+      <div class="grafico so-com-js" id="graf-ciclos"></div>
+      <ul class="legenda so-com-js" id="ciclos-legenda"></ul>
+      <img class="reserva-img" src="graficos/ciclos_alta.png" alt="Variação da inadimplência depois de cada ciclo de alta" loading="lazy">
+      <details class="ver-tabela" open>
+        <summary>Os ciclos de alta em tabela</summary>
+        <div class="tabela-rolagem" tabindex="0" role="region" aria-label="Ciclos de alta da Selic, com rolagem">
+          <table id="tab-ciclos">
+            <caption class="so-leitor">Ciclos de alta da Selic desde 2011 e o que aconteceu depois. Use os botões do cabeçalho para ordenar.</caption>
+            <thead><tr>
+              <th scope="col" data-campo="inicio" data-tipo="texto"><button type="button">Primeira alta<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="alta_pp"><button type="button">Alta da Selic (p.p.)<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="inad_base"><button type="button">Inadimplência no início (%)<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="inad_pico"><button type="button">Máxima em 36 meses (%)<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="inad_subiu_pp"><button type="button">Subiu (p.p.)<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="meses_ate_pico"><button type="button">Meses até a máxima<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="ibc_var_12m_pct"><button type="button">IBC-Br em 12 meses (%)<span class="seta" aria-hidden="true"></span></button></th>
+            </tr></thead>
+            <tbody><tr><td>abr/13</td><td class="num">+7,00</td><td class="num">6,64</td><td class="num">6,64</td><td class="num">0,00</td><td class="num">0</td><td class="num">+1,9</td></tr>
+<tr><td>mar/21</td><td class="num">+11,75</td><td class="num">4,13</td><td class="num">6,47</td><td class="num">+2,34</td><td class="num">27</td><td class="num">-0,2</td></tr>
+<tr class="atual"><td>set/24</td><td class="num">+4,50</td><td class="num">5,65</td><td class="num">8,20</td><td class="num">+2,55</td><td class="num">26</td><td class="num">+1,5</td></tr></tbody>
+          </table>
+        </div>
+        <p class="nota-tabela">Só ciclos que começaram depois de mar/2011, início da série de inadimplência. No ciclo atual a janela vai só até o último dado. Linha marcada: ciclo atual.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="secao" id="defasagem" aria-labelledby="s3">
+    <div class="secao-cabeca">
+      <span class="num">Pergunta 2</span>
+      <h2 id="s3">Em quantos meses o efeito aparece?</h2>
+      <p class="resposta">Na inadimplência, a ligação mais forte com a Selic aparece com <strong>7 meses de atraso</strong> (correlação de 0,71).</p>
+      <p class="apoio">Cada coluna compara a mudança de 12 meses da Selic com a mudança de 12 meses do indicador k meses depois. Calculado em SQL com LAG e uma consulta recursiva. A conta mostra quanto as séries andaram juntas; renda, emprego e regras de crédito também mexem na inadimplência.</p>
+    </div>
+    <div class="painel">
+      <div class="controles so-com-js">
+        <fieldset class="alternar" id="esc-def">
+          <legend>Indicador</legend>
+          <button type="button" class="chip" data-valor="inadimplencia" aria-pressed="true">Inadimplência</button>
+          <button type="button" class="chip" data-valor="ibc_br" aria-pressed="false">IBC-Br</button>
+          <button type="button" class="chip" data-valor="endividamento" aria-pressed="false">Endividamento</button>
+        </fieldset>
+      </div>
+      <p class="painel-titulo so-com-js" id="def-titulo"></p>
+      <div class="grafico so-com-js" id="graf-def"></div>
+      <p class="resumo so-com-js" id="def-resumo" aria-live="polite"></p>
+      <img class="reserva-img" src="graficos/defasagem.png" alt="Correlação entre a Selic e a inadimplência por meses de atraso" loading="lazy">
+    </div>
+  </section>
+
+  <section class="secao" id="pipeline" aria-labelledby="s4">
+    <div class="secao-cabeca">
+      <span class="num">Engenharia</span>
+      <h2 id="s4">Como este painel se atualiza sozinho</h2>
+      <p class="resposta">Toda segunda-feira uma automação baixa só o que mudou na API do Banco Central, confere, grava e refaz as contas e o painel.</p>
+      <p class="apoio">Se uma série chega com problema, nada dela é gravado e a automação para sem publicar. Execuções registradas no banco local: 2.</p>
+    </div>
+    <div class="painel">
+      <ol class="fluxo">
+        <li><b>Agenda (GitHub Actions)</b><span>Roda toda segunda às 9h (horário de Brasília) ou com um clique.</span></li>
+        <li><b>Download incremental: <code>atualizar.py</code></b><span>Pede à API SGS só a parte nova de cada série, mais uma janela de revisão (o IBC-Br dessazonalizado é revisto inteiro). Tempo limite de 30 s e até 4 tentativas.</span></li>
+        <li><b>Conferência</b><span>Data válida, valor numérico, sem repetição, sem buraco nos meses, dentro da faixa esperada. Datas no futuro são descartadas.</span></li>
+        <li><b>SQLite com upsert</b><span>Insere o novo, atualiza o que o Banco Central revisou e registra a carga (novas, revisadas, alertas).</span></li>
+        <li><b>Análise: <code>analise.py</code></b><span>8 consultas SQL (janelas, LAG, consulta recursiva), gráficos, números do texto e este painel. A automação salva o resultado no repositório.</span></li>
+      </ol>
+      <div class="tabela-rolagem" tabindex="0" role="region" aria-label="Última carga por série, com rolagem">
+        <table>
+          <caption class="so-leitor">Resultado da última carga, série por série.</caption>
+          <thead><tr>
+            <th scope="col"><span class="th-texto">Série (código SGS)</span></th>
+            <th scope="col"><span class="th-texto">Situação</span></th>
+            <th scope="col" class="num"><span class="th-texto">Recebidas</span></th>
+            <th scope="col" class="num"><span class="th-texto">Novas</span></th>
+            <th scope="col" class="num"><span class="th-texto">Revisadas</span></th>
+            <th scope="col" class="num"><span class="th-texto">Último dado</span></th>
+            <th scope="col" class="num"><span class="th-texto">Linhas no banco</span></th>
+          </tr></thead>
+          <tbody><tr><td>Meta Selic (432)</td><td>ok</td><td class="num">70</td><td class="num">0</td><td class="num">0</td><td class="num">dez/26</td><td class="num">8.742</td></tr>
+<tr><td>Inadimplência PF (21112)</td><td>ok</td><td class="num">25</td><td class="num">0</td><td class="num">0</td><td class="num">out/26</td><td class="num">188</td></tr>
+<tr><td>IBC-Br (24364)</td><td>ok</td><td class="num">285</td><td class="num">0</td><td class="num">0</td><td class="num">set/26</td><td class="num">285</td></tr>
+<tr><td>Endividamento (29037)</td><td>ok</td><td class="num">25</td><td class="num">0</td><td class="num">0</td><td class="num">set/26</td><td class="num">261</td></tr></tbody>
+        </table>
+      </div>
+      <p class="nota-tabela">A meta Selic vem preenchida até a próxima reunião do Copom; por isso a carga descarta datas depois de hoje.</p>
+    </div>
+  </section>
+
+  <section class="secao" id="achados" aria-labelledby="s5">
+    <div class="secao-cabeca">
+      <span class="num">Resumo</span>
+      <h2 id="s5">O que os dados dizem</h2>
+      <p class="apoio">Frases geradas pelo analise.py a cada atualização, com os números da última carga.</p>
+    </div>
+    <ol class="achados">
+      <li>Ciclo atual: a meta Selic subiu 4,50 pontos, de 10,50% para 15,00% ao ano, em 7 decisões do Copom entre set/24 e jun/25. Os cortes começaram em mar/26: 5 decisões, somando 1,25 ponto a menos, até 13,75% em dez/26.</li>
+      <li>Inadimplência: nas pessoas físicas, no crédito livre, passou de 5,65% em ago/24 (mês anterior à primeira alta) para 8,20% em out/26, 2,55 pontos a mais em 26 meses, e ainda não tinha parado de subir no último dado. O último dado (8,20% em out/26) é o maior nível desde o início da série, em mar/11.</li>
+      <li>Defasagem: foram testadas 25 defasagens (0 a 24 meses) entre a mudança de 12 meses da Selic e a mudança de 12 meses da inadimplência depois. A maior correlação foi com 7 meses (0,71 em 176 meses), e fica perto disso entre 5 e 10 meses. A conta mede o quanto as duas séries andaram juntas desde mar/11; renda, emprego e regras de crédito também pesam na inadimplência. Numa regressão simples, cada 1 ponto a mais de alta da Selic em 12 meses vem junto com 0,17 ponto a mais de inadimplência 7 meses depois (R² de 51%). Refeita só com um mês por ano, para não contar a mesma janela duas vezes, a correlação fica entre 0,65 e 0,76. Contando só 14 anos independentes, o intervalo de 95% da correlação vai de 0,29 a 0,90: largo, mas sempre positivo.</li>
+      <li>Ciclos anteriores: no ciclo que começou em mar/21 (alta de 11,75 pontos), a inadimplência foi de 4,13% para 6,47% em 27 meses; no de abr/13 (alta de 7,00 pontos), ela não passou dos 6,64% do início nos 36 meses seguintes. Nem toda alta de juros veio acompanhada de alta da inadimplência.</li>
+      <li>Atividade e endividamento: o IBC-Br dessazonalizado estava em 109,8 em set/26, +0,9% em 12 meses e 1,3% abaixo do pico de mai/26. A associação com a Selic é mais fraca na atividade (correlação de -0,37 com 6 meses). O endividamento das famílias estava em 50,0% da renda de 12 meses em set/26 (+0,9 ponto em 12 meses), perto do máximo da série, 50,1% em ago/26.</li>
+      <li>Uso prático: para quem acompanha risco de crédito, o padrão histórico sugere olhar a inadimplência com uns 7 meses de atraso em relação aos juros. O último dado de inadimplência (out/26) é de 7 meses depois do primeiro corte; se o padrão histórico se repetir, os próximos dados vão mostrar se a inadimplência acompanha os cortes. Análise de dados históricos, sem recomendação de investimento.</li>
+    </ol>
+  </section>
+
+  <section class="secao" id="como-foi-feito" aria-labelledby="s6">
+    <div class="secao-cabeca">
+      <span class="num">Método</span>
+      <h2 id="s6">Como foi feito</h2>
+      <p class="apoio">Os números desta página saem dos arquivos em resultados/, gerados pelas consultas SQL da pasta sql/.</p>
+    </div>
+    <div>
+      <dl class="feito">
+        <div><dt>Fonte</dt><dd>Sistema Gerenciador de Séries Temporais (SGS) do Banco Central do Brasil, pela API pública: meta Selic (432), IBC-Br com ajuste sazonal (24364), inadimplência das pessoas físicas no crédito livre (21112) e endividamento das famílias com o SFN (29037).</dd></div>
+        <div><dt>Licença</dt><dd>Open Database License (ODbL), conforme as páginas de cada série no <a href="https://dadosabertos.bcb.gov.br/dataset/21112-inadimplencia-da-carteira-de-credito-com-recursos-livres---pessoas-fisicas---total">Portal de Dados Abertos do BC</a>. O BC permite reproduzir o conteúdo citando a fonte (<a href="https://www.bcb.gov.br/acessoinformacao/direitosautorais">direitos autorais</a>).</dd></div>
+        <div><dt>Período</dt><dd>Selic e IBC-Br desde jan/03; inadimplência desde mar/11; endividamento desde jan/05. Última carga em 07/12/2026.</dd></div>
+        <div><dt>Ciclos</dt><dd>Um ciclo de alta é a sequência de decisões do Copom que subiram a meta, sem corte no meio (pausas não encerram o ciclo). Achado com LAG e soma acumulada em SQL.</dd></div>
+        <div><dt>Cuidados</dt><dd>Correlação não é causa: renda, emprego, regras de crédito e a pandemia também mexem nesses números. O IBC-Br dessazonalizado e o endividamento são revistos pelo BC, então valores antigos podem mudar a cada carga. Análise de dados históricos, sem recomendação de investimento.</dd></div>
+      </dl>
+      <div class="acoes">
+        <a class="botao botao-principal" href="https://github.com/CarvalhoO3/monitor-economia-automatico">Ver o código no GitHub</a>
+        <a class="botao" href="https://carvalhoo3.github.io/">Voltar ao portfólio</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="rodape">
+    <p>Fonte: Banco Central do Brasil, SGS (dados abertos, licença ODbL). Análise de dados históricos, sem recomendação de investimento.</p>
+    <p>Luan Carvalho · Python (requests, pandas, matplotlib) · SQL (SQLite) · GitHub Actions</p>
+  </footer>
+</main>
+
+<div class="dica" id="dica" aria-hidden="true"></div>
+
+<script id="dados" type="application/json">{"mensal":[["2003-01",25.5,70.22674,null,null],["2003-02",26.5,71.44564,null,null],["2003-03",26.5,71.05748,null,null],["2003-04",26.5,70.58011,null,null],["2003-05",26.5,69.87411,null,null],["2003-06",26.0,70.00421,null,null],["2003-07",24.5,69.14708,null,null],["2003-08",22.0,69.67776,null,null],["2003-09",20.0,71.23324,null,null],["2003-10",19.0,71.12844,null,null],["2003-11",17.5,71.31402,null,null],["2003-12",16.5,71.14055,null,null],["2004-01",16.5,72.45088,null,null],["2004-02",16.5,73.21866,null,null],["2004-03",16.25,74.03263,null,null],["2004-04",16.0,74.40135,null,null],["2004-05",16.0,74.3186,null,null],["2004-06",16.0,74.94468,null,null],["2004-07",16.0,75.23653,null,null],["2004-08",16.0,75.58457,null,null],["2004-09",16.25,76.36342,null,null],["2004-10",16.75,75.83827,null,null],["2004-11",17.25,76.66881,null,null],["2004-12",17.75,76.09481,null,null],["2005-01",18.25,76.57478,null,16.51],["2005-02",18.75,77.04903,null,16.84],["2005-03",19.25,77.16255,null,17.2],["2005-04",19.5,77.7004,null,17.6],["2005-05",19.75,77.61562,null,17.96],["2005-06",19.75,77.13328,null,18.12],["2005-07",19.75,77.13964,null,18.4],["2005-08",19.75,77.72627,null,18.85],["2005-09",19.5,77.52732,null,19.11],["2005-10",19.0,77.55735,null,19.37],["2005-11",18.5,78.19214,null,19.61],["2005-12",18.0,78.80214,null,19.56],["2006-01",17.25,79.42651,null,19.89],["2006-02",17.25,79.47591,null,20.11],["2006-03",16.5,79.37038,null,20.45],["2006-04",15.75,79.86653,null,20.78],["2006-05",15.75,80.86851,null,21.07],["2006-06",15.25,79.93192,null,21.16],["2006-07",14.75,81.4435,null,21.39],["2006-08",14.25,81.44898,null,21.65],["2006-09",14.25,81.6465,null,21.74],["2006-10",13.75,82.51402,null,21.85],["2006-11",13.25,83.11183,null,22.07],["2006-12",13.25,84.15893,null,21.98],["2007-01",13.0,83.88875,null,22.28],["2007-02",13.0,84.08187,null,22.48],["2007-03",12.75,83.56501,null,22.04],["2007-04",12.5,84.68699,null,22.36],["2007-05",12.5,85.40944,null,22.88],["2007-06",12.0,85.9331,null,23.09],["2007-07",11.5,86.5606,null,23.57],["2007-08",11.5,86.72323,null,23.77],["2007-09",11.25,87.4038,null,23.97],["2007-10",11.25,88.24497,null,24.56],["2007-11",11.25,88.21737,null,24.88],["2007-12",11.25,88.99701,null,24.96],["2008-01",11.25,89.14065,null,25.29],["2008-02",11.25,88.96214,null,25.5],["2008-03",11.25,88.31679,null,25.99],["2008-04",11.75,89.57049,null,26.45],["2008-05",11.75,90.3933,null,26.8],["2008-06",12.25,91.20128,null,26.92],["2008-07",13.0,91.24052,null,27.15],["2008-08",13.0,91.42777,null,27.25],["2008-09",13.75,91.39356,null,27.41],["2008-10",13.75,89.57737,null,27.78],["2008-11",13.75,87.3709,null,27.46],["2008-12",13.75,84.99176,null,27.44],["2009-01",12.75,84.82129,null,27.26],["2009-02",12.75,85.47726,null,27.26],["2009-03",11.25,86.00826,null,27.32],["2009-04",10.25,86.37559,null,27.49],["2009-05",10.25,87.1788,null,27.85],["2009-06",9.25,87.70667,null,28.01],["2009-07",8.75,87.9303,null,28.15],["2009-08",8.75,89.34927,null,28.42],["2009-09",8.75,90.09452,null,28.76],["2009-10",8.75,90.80269,null,28.93],["2009-11",8.75,90.90016,null,29.12],["2009-12",8.75,92.26248,null,29.45],["2010-01",8.75,93.62141,null,29.82],["2010-02",8.75,94.50488,null,29.95],["2010-03",8.75,95.50326,null,30.35],["2010-04",9.5,95.97289,null,30.7],["2010-05",9.5,95.19179,null,31.19],["2010-06",10.25,94.95925,null,31.41],["2010-07",10.75,95.53266,null,32.03],["2010-08",10.75,96.13713,null,32.34],["2010-09",10.75,96.9926,null,32.65],["2010-10",10.75,96.84202,null,32.94],["2010-11",10.75,97.93616,null,33.46],["2010-12",10.75,96.9178,null,33.97],["2011-01",11.25,98.1107,null,34.1],["2011-02",11.25,98.51531,null,34.23],["2011-03",11.75,98.51928,5.54,34.86],["2011-04",12.0,98.60276,5.68,34.9],["2011-05",12.0,98.74928,5.88,35.11],["2011-06",12.25,99.09165,5.93,35.29],["2011-07",12.5,99.23664,6.13,35.37],["2011-08",12.5,99.16585,6.31,35.98],["2011-09",12.0,99.03593,6.39,36.27],["2011-10",11.5,98.9718,6.53,36.45],["2011-11",11.5,99.45198,6.65,36.5],["2011-12",11.0,98.50597,6.72,36.56],["2012-01",10.5,97.2961,6.94,36.79],["2012-02",10.5,98.24502,7.0,36.78],["2012-03",9.75,98.00322,6.96,36.87],["2012-04",9.0,98.45149,7.06,36.99],["2012-05",8.5,99.59613,7.2,37.21],["2012-06",8.5,100.30678,7.15,37.42],["2012-07",8.0,100.46557,7.17,37.54],["2012-08",7.5,100.81266,7.18,37.71],["2012-09",7.5,100.39635,7.2,37.49],["2012-10",7.25,101.22945,7.13,37.69],["2012-11",7.25,101.08747,6.97,37.88],["2012-12",7.25,100.6467,6.9,38.04],["2013-01",7.25,101.30561,6.82,38.22],["2013-02",7.25,100.33754,6.72,38.27],["2013-03",7.25,101.34447,6.64,38.15],["2013-04",7.5,102.4574,6.55,38.29],["2013-05",8.0,102.6287,6.58,38.4],["2013-06",8.0,102.26345,6.32,38.4],["2013-07",8.5,102.61498,6.25,38.56],["2013-08",9.0,102.94262,6.13,38.69],["2013-09",9.0,103.44918,6.09,38.49],["2013-10",9.5,103.40854,5.87,38.36],["2013-11",10.0,103.6838,5.76,38.36],["2013-12",10.0,103.95753,5.76,38.21],["2014-01",10.5,103.64934,5.68,38.3],["2014-02",10.75,103.34818,5.6,38.25],["2014-03",10.75,103.22263,5.63,38.15],["2014-04",11.0,102.80689,5.66,38.14],["2014-05",11.0,102.42308,5.8,38.3],["2014-06",11.0,100.23098,5.67,38.48],["2014-07",11.0,100.98948,5.75,38.56],["2014-08",11.0,101.89162,5.75,38.63],["2014-09",11.0,102.43475,5.73,38.73],["2014-10",11.25,101.57013,5.67,38.95],["2014-11",11.25,101.74763,5.51,38.95],["2014-12",11.75,102.16063,5.36,39.24],["2015-01",12.25,101.27057,5.38,39.63],["2015-02",12.25,100.6343,5.4,39.64],["2015-03",12.75,100.4446,5.22,39.74],["2015-04",13.25,99.09162,5.33,40.01],["2015-05",13.25,98.43532,5.5,40.02],["2015-06",13.75,97.48926,5.36,40.09],["2015-07",14.25,96.32153,5.51,40.38],["2015-08",14.25,96.83629,5.67,40.57],["2015-09",14.25,96.15825,5.81,40.8],["2015-10",14.25,96.4935,5.84,40.81],["2015-11",14.25,95.51997,6.03,40.54],["2015-12",14.25,95.31561,6.24,40.05],["2016-01",14.25,94.8561,6.32,40.04],["2016-02",14.25,94.72014,6.27,39.7],["2016-03",14.25,94.05027,6.24,39.54],["2016-04",14.25,93.99441,6.33,39.25],["2016-05",14.25,93.76502,6.4,39.16],["2016-06",14.25,93.93457,6.23,39.03],["2016-07",14.25,93.62478,6.28,38.83],["2016-08",14.25,93.38369,6.29,38.72],["2016-09",14.25,93.51966,6.31,38.48],["2016-10",14.0,93.02265,6.24,38.21],["2016-11",14.0,93.09817,6.16,38.24],["2016-12",13.75,92.86017,6.13,38.11],["2017-01",13.0,93.39194,6.09,38.0],["2017-02",12.25,94.51042,6.0,37.88],["2017-03",12.25,94.59561,5.97,37.8],["2017-04",11.25,94.45385,5.94,37.45],["2017-05",11.25,94.23593,6.02,37.38],["2017-06",10.25,94.8446,5.84,37.32],["2017-07",9.25,94.86575,5.81,37.33],["2017-08",9.25,94.63363,5.81,37.37],["2017-09",8.25,94.6287,5.7,37.25],["2017-10",7.5,94.83305,5.64,37.3],["2017-11",7.5,95.01765,5.48,37.38],["2017-12",7.0,96.2961,5.31,37.22],["2018-01",7.0,95.79549,5.34,37.25],["2018-02",6.75,95.41912,5.23,37.23],["2018-03",6.5,95.43884,5.17,37.26],["2018-04",6.5,95.98136,5.16,37.48],["2018-05",6.5,93.035,5.12,37.75],["2018-06",6.5,95.72834,5.04,37.84],["2018-07",6.5,96.02721,5.1,37.82],["2018-08",6.5,96.79614,5.07,38.0],["2018-09",6.5,96.25859,5.05,38.03],["2018-10",6.5,96.57536,5.01,38.28],["2018-11",6.5,96.86379,4.85,38.8],["2018-12",6.5,97.13348,4.88,39.02],["2019-01",6.5,96.9361,4.89,39.27],["2019-02",6.5,96.37819,4.78,39.55],["2019-03",6.5,95.78773,4.81,39.6],["2019-04",6.5,95.74376,4.81,39.83],["2019-05",6.5,97.08804,4.89,40.13],["2019-06",6.5,96.55722,4.87,40.56],["2019-07",6.5,96.36788,4.92,40.72],["2019-08",6.0,96.61383,4.95,41.11],["2019-09",5.5,96.92236,5.07,41.21],["2019-10",5.0,98.07124,5.07,41.33],["2019-11",5.0,97.90648,5.06,41.56],["2019-12",4.5,97.57095,5.1,41.46],["2020-01",4.5,97.58153,5.05,41.55],["2020-02",4.25,97.71989,5.17,41.53],["2020-03",3.75,91.23397,5.29,41.62],["2020-04",3.75,82.93935,5.6,40.91],["2020-05",3.0,85.45553,5.69,40.05],["2020-06",2.25,89.33587,5.39,39.38],["2020-07",2.25,91.71806,5.2,39.21],["2020-08",2.0,93.48012,4.95,39.17],["2020-09",2.0,95.35061,4.73,39.57],["2020-10",2.0,97.29524,4.59,40.2],["2020-11",2.0,97.49427,4.36,41.04],["2020-12",2.0,97.65649,4.23,41.78],["2021-01",2.0,97.76219,4.2,42.11],["2021-02",2.0,98.67318,4.13,42.31],["2021-03",2.75,95.26235,4.09,42.47],["2021-04",2.75,96.27559,4.1,42.89],["2021-05",3.5,96.96098,4.17,43.85],["2021-06",4.25,96.70084,4.1,44.53],["2021-07",4.25,96.36425,4.16,45.2],["2021-08",5.25,96.97455,4.2,46.46],["2021-09",6.25,96.9095,4.29,47.5],["2021-10",7.75,97.45103,4.31,48.19],["2021-11",7.75,99.01296,4.34,48.95],["2021-12",9.25,99.33404,4.45,49.48],["2022-01",9.25,97.42884,4.72,49.67],["2022-02",10.75,98.49278,4.81,49.54],["2022-03",11.75,99.55715,4.94,49.6],["2022-04",11.75,99.44551,5.13,49.67],["2022-05",12.75,99.63437,5.35,49.56],["2022-06",13.25,99.48202,5.34,49.67],["2022-07",13.25,101.4127,5.56,49.89],["2022-08",13.75,101.10594,5.72,49.66],["2022-09",13.75,101.16683,5.8,49.59],["2022-10",13.75,101.44691,5.91,49.76],["2022-11",13.75,100.72925,5.92,49.51],["2022-12",13.75,100.59418,6.02,49.14],["2023-01",13.75,100.11405,6.22,49.11],["2023-02",13.75,103.0897,6.25,48.78],["2023-03",13.75,103.0899,6.19,48.7],["2023-04",13.75,103.92041,6.35,48.6],["2023-05",13.75,102.42255,6.47,48.91],["2023-06",13.75,102.35188,6.42,48.46],["2023-07",13.75,102.86639,6.31,48.06],["2023-08",13.25,102.49372,6.2,48.25],["2023-09",12.75,102.55912,6.07,48.14],["2023-10",12.75,102.88067,6.05,48.2],["2023-11",12.25,103.63572,5.91,48.19],["2023-12",11.75,104.92651,5.73,47.75],["2024-01",11.75,104.46565,5.7,47.96],["2024-02",11.25,104.64558,5.66,47.93],["2024-03",10.75,104.65885,5.58,47.79],["2024-04",10.75,104.56964,5.63,47.66],["2024-05",10.5,105.56018,5.72,47.61],["2024-06",10.5,106.4975,5.59,47.7],["2024-07",10.5,106.99461,5.65,47.93],["2024-08",10.5,107.16064,5.65,48.14],["2024-09",10.75,108.11385,5.69,48.14],["2024-10",10.75,108.31094,5.59,48.19],["2024-11",11.25,108.0559,5.47,48.33],["2024-12",12.25,107.39754,5.4,48.45],["2025-01",13.25,108.05569,5.74,48.64],["2025-02",13.25,108.549,5.81,48.6],["2025-03",14.25,109.98458,5.91,48.87],["2025-04",14.25,109.47447,6.21,48.93],["2025-05",14.75,108.84792,6.38,48.87],["2025-06",15.0,108.73331,6.5,48.82],["2025-07",15.0,108.50375,6.73,48.78],["2025-08",15.0,108.79715,6.97,48.93],["2025-09",15.0,108.83935,6.89,49.11],["2025-10",15.0,108.80648,6.86,49.46],["2025-11",15.0,109.30706,6.94,49.63],["2025-12",15.0,109.5148,7.06,49.7],["2026-01",15.0,110.205,7.17,49.92],["2026-02",15.0,110.85559,7.42,49.81],["2026-03",14.75,110.64977,7.25,49.85],["2026-04",14.5,111.01392,7.37,49.88],["2026-05",14.5,111.27562,7.56,49.82],["2026-06",14.25,110.31795,7.38,49.66],["2026-07",14.25,109.91887,7.79,49.93],["2026-08",14.0,110.04903,8.03,50.07],["2026-09",13.75,109.77734,8.1,50.02],["2026-10",13.75,null,8.2,null],["2026-11",13.75,null,null,null],["2026-12",13.75,null,null,null]],"ultimos":[{"indicador":"selic","ultimo_mes":"2026-12","valor":13.75,"valor_mes_anterior":13.75,"mes_12m_antes":"2025-12","valor_12m_antes":15.0,"variacao_12m_pp":-1.25,"variacao_12m_pct":-8.33},{"indicador":"ibc_br","ultimo_mes":"2026-09","valor":109.77734,"valor_mes_anterior":110.04903,"mes_12m_antes":"2025-09","valor_12m_antes":108.83935,"variacao_12m_pp":0.94,"variacao_12m_pct":0.86},{"indicador":"inadimplencia","ultimo_mes":"2026-10","valor":8.2,"valor_mes_anterior":8.1,"mes_12m_antes":"2025-10","valor_12m_antes":6.86,"variacao_12m_pp":1.34,"variacao_12m_pct":19.53},{"indicador":"endividamento","ultimo_mes":"2026-09","valor":50.02,"valor_mes_anterior":50.07,"mes_12m_antes":"2025-09","valor_12m_antes":49.11,"variacao_12m_pp":0.91,"variacao_12m_pct":1.85}],"ciclos":[{"ciclo":1,"direcao":"alta","primeira_decisao":"2003-01-23","ultima_decisao":"2003-02-20","decisoes":2,"selic_antes":25.0,"selic_final":26.5,"variacao_total_pp":1.5},{"ciclo":2,"direcao":"baixa","primeira_decisao":"2003-06-20","ultima_decisao":"2004-04-15","decisoes":9,"selic_antes":26.5,"selic_final":16.0,"variacao_total_pp":-10.5},{"ciclo":3,"direcao":"alta","primeira_decisao":"2004-09-16","ultima_decisao":"2005-05-19","decisoes":9,"selic_antes":16.0,"selic_final":19.75,"variacao_total_pp":3.75},{"ciclo":4,"direcao":"baixa","primeira_decisao":"2005-09-15","ultima_decisao":"2007-09-06","decisoes":18,"selic_antes":19.75,"selic_final":11.25,"variacao_total_pp":-8.5},{"ciclo":5,"direcao":"alta","primeira_decisao":"2008-04-17","ultima_decisao":"2008-09-11","decisoes":4,"selic_antes":11.25,"selic_final":13.75,"variacao_total_pp":2.5},{"ciclo":6,"direcao":"baixa","primeira_decisao":"2009-01-22","ultima_decisao":"2009-07-23","decisoes":5,"selic_antes":13.75,"selic_final":8.75,"variacao_total_pp":-5.0},{"ciclo":7,"direcao":"alta","primeira_decisao":"2010-04-29","ultima_decisao":"2011-07-21","decisoes":8,"selic_antes":8.75,"selic_final":12.5,"variacao_total_pp":3.75},{"ciclo":8,"direcao":"baixa","primeira_decisao":"2011-09-01","ultima_decisao":"2012-10-11","decisoes":10,"selic_antes":12.5,"selic_final":7.25,"variacao_total_pp":-5.25},{"ciclo":9,"direcao":"alta","primeira_decisao":"2013-04-18","ultima_decisao":"2015-07-30","decisoes":16,"selic_antes":7.25,"selic_final":14.25,"variacao_total_pp":7.0},{"ciclo":10,"direcao":"baixa","primeira_decisao":"2016-10-20","ultima_decisao":"2020-08-06","decisoes":21,"selic_antes":14.25,"selic_final":2.0,"variacao_total_pp":-12.25},{"ciclo":11,"direcao":"alta","primeira_decisao":"2021-03-18","ultima_decisao":"2022-08-04","decisoes":12,"selic_antes":2.0,"selic_final":13.75,"variacao_total_pp":11.75},{"ciclo":12,"direcao":"baixa","primeira_decisao":"2023-08-03","ultima_decisao":"2024-05-09","decisoes":7,"selic_antes":13.75,"selic_final":10.5,"variacao_total_pp":-3.25},{"ciclo":13,"direcao":"alta","primeira_decisao":"2024-09-19","ultima_decisao":"2025-06-19","decisoes":7,"selic_antes":10.5,"selic_final":15.0,"variacao_total_pp":4.5},{"ciclo":14,"direcao":"baixa","primeira_decisao":"2026-03-19","ultima_decisao":"2026-09-17","decisoes":5,"selic_antes":15.0,"selic_final":13.75,"variacao_total_pp":-1.25}],"resposta":[{"ciclo":9,"inicio":"2013-04-18","fim":"2015-07-30","alta_pp":7.0,"mes_base":"2013-03","selic_base":7.25,"inad_base":6.64,"mes_pico":"2013-03","inad_pico":6.64,"meses_ate_pico":0,"inad_subiu_pp":0.0,"ultimo_mes_janela":"2016-03","ibc_var_12m_pct":1.85,"endiv_var_12m_pp":0.0},{"ciclo":11,"inicio":"2021-03-18","fim":"2022-08-04","alta_pp":11.75,"mes_base":"2021-02","selic_base":2.0,"inad_base":4.13,"mes_pico":"2023-05","inad_pico":6.47,"meses_ate_pico":27,"inad_subiu_pp":2.34,"ultimo_mes_janela":"2024-02","ibc_var_12m_pct":-0.18,"endiv_var_12m_pp":7.23},{"ciclo":13,"inicio":"2024-09-19","fim":"2025-06-19","alta_pp":4.5,"mes_base":"2024-08","selic_base":10.5,"inad_base":5.65,"mes_pico":"2026-10","inad_pico":8.2,"meses_ate_pico":26,"inad_subiu_pp":2.55,"ultimo_mes_janela":"2026-10","ibc_var_12m_pct":1.53,"endiv_var_12m_pp":0.79}],"trajetorias":[{"ciclo":9,"inicio":"2013-04-18","alta_pp":7.0,"pontos":[{"k":0,"mes":"2013-03","valor":6.64,"dif":0.0},{"k":1,"mes":"2013-04","valor":6.55,"dif":-0.09},{"k":2,"mes":"2013-05","valor":6.58,"dif":-0.06},{"k":3,"mes":"2013-06","valor":6.32,"dif":-0.32},{"k":4,"mes":"2013-07","valor":6.25,"dif":-0.39},{"k":5,"mes":"2013-08","valor":6.13,"dif":-0.51},{"k":6,"mes":"2013-09","valor":6.09,"dif":-0.55},{"k":7,"mes":"2013-10","valor":5.87,"dif":-0.77},{"k":8,"mes":"2013-11","valor":5.76,"dif":-0.88},{"k":9,"mes":"2013-12","valor":5.76,"dif":-0.88},{"k":10,"mes":"2014-01","valor":5.68,"dif":-0.96},{"k":11,"mes":"2014-02","valor":5.6,"dif":-1.04},{"k":12,"mes":"2014-03","valor":5.63,"dif":-1.01},{"k":13,"mes":"2014-04","valor":5.66,"dif":-0.98},{"k":14,"mes":"2014-05","valor":5.8,"dif":-0.84},{"k":15,"mes":"2014-06","valor":5.67,"dif":-0.97},{"k":16,"mes":"2014-07","valor":5.75,"dif":-0.89},{"k":17,"mes":"2014-08","valor":5.75,"dif":-0.89},{"k":18,"mes":"2014-09","valor":5.73,"dif":-0.91},{"k":19,"mes":"2014-10","valor":5.67,"dif":-0.97},{"k":20,"mes":"2014-11","valor":5.51,"dif":-1.13},{"k":21,"mes":"2014-12","valor":5.36,"dif":-1.28},{"k":22,"mes":"2015-01","valor":5.38,"dif":-1.26},{"k":23,"mes":"2015-02","valor":5.4,"dif":-1.24},{"k":24,"mes":"2015-03","valor":5.22,"dif":-1.42},{"k":25,"mes":"2015-04","valor":5.33,"dif":-1.31},{"k":26,"mes":"2015-05","valor":5.5,"dif":-1.14},{"k":27,"mes":"2015-06","valor":5.36,"dif":-1.28},{"k":28,"mes":"2015-07","valor":5.51,"dif":-1.13},{"k":29,"mes":"2015-08","valor":5.67,"dif":-0.97},{"k":30,"mes":"2015-09","valor":5.81,"dif":-0.83},{"k":31,"mes":"2015-10","valor":5.84,"dif":-0.8},{"k":32,"mes":"2015-11","valor":6.03,"dif":-0.61},{"k":33,"mes":"2015-12","valor":6.24,"dif":-0.4},{"k":34,"mes":"2016-01","valor":6.32,"dif":-0.32},{"k":35,"mes":"2016-02","valor":6.27,"dif":-0.37},{"k":36,"mes":"2016-03","valor":6.24,"dif":-0.4}]},{"ciclo":11,"inicio":"2021-03-18","alta_pp":11.75,"pontos":[{"k":0,"mes":"2021-02","valor":4.13,"dif":0.0},{"k":1,"mes":"2021-03","valor":4.09,"dif":-0.04},{"k":2,"mes":"2021-04","valor":4.1,"dif":-0.03},{"k":3,"mes":"2021-05","valor":4.17,"dif":0.04},{"k":4,"mes":"2021-06","valor":4.1,"dif":-0.03},{"k":5,"mes":"2021-07","valor":4.16,"dif":0.03},{"k":6,"mes":"2021-08","valor":4.2,"dif":0.07},{"k":7,"mes":"2021-09","valor":4.29,"dif":0.16},{"k":8,"mes":"2021-10","valor":4.31,"dif":0.18},{"k":9,"mes":"2021-11","valor":4.34,"dif":0.21},{"k":10,"mes":"2021-12","valor":4.45,"dif":0.32},{"k":11,"mes":"2022-01","valor":4.72,"dif":0.59},{"k":12,"mes":"2022-02","valor":4.81,"dif":0.68},{"k":13,"mes":"2022-03","valor":4.94,"dif":0.81},{"k":14,"mes":"2022-04","valor":5.13,"dif":1.0},{"k":15,"mes":"2022-05","valor":5.35,"dif":1.22},{"k":16,"mes":"2022-06","valor":5.34,"dif":1.21},{"k":17,"mes":"2022-07","valor":5.56,"dif":1.43},{"k":18,"mes":"2022-08","valor":5.72,"dif":1.59},{"k":19,"mes":"2022-09","valor":5.8,"dif":1.67},{"k":20,"mes":"2022-10","valor":5.91,"dif":1.78},{"k":21,"mes":"2022-11","valor":5.92,"dif":1.79},{"k":22,"mes":"2022-12","valor":6.02,"dif":1.89},{"k":23,"mes":"2023-01","valor":6.22,"dif":2.09},{"k":24,"mes":"2023-02","valor":6.25,"dif":2.12},{"k":25,"mes":"2023-03","valor":6.19,"dif":2.06},{"k":26,"mes":"2023-04","valor":6.35,"dif":2.22},{"k":27,"mes":"2023-05","valor":6.47,"dif":2.34},{"k":28,"mes":"2023-06","valor":6.42,"dif":2.29},{"k":29,"mes":"2023-07","valor":6.31,"dif":2.18},{"k":30,"mes":"2023-08","valor":6.2,"dif":2.07},{"k":31,"mes":"2023-09","valor":6.07,"dif":1.94},{"k":32,"mes":"2023-10","valor":6.05,"dif":1.92},{"k":33,"mes":"2023-11","valor":5.91,"dif":1.78},{"k":34,"mes":"2023-12","valor":5.73,"dif":1.6},{"k":35,"mes":"2024-01","valor":5.7,"dif":1.57},{"k":36,"mes":"2024-02","valor":5.66,"dif":1.53}]},{"ciclo":13,"inicio":"2024-09-19","alta_pp":4.5,"pontos":[{"k":0,"mes":"2024-08","valor":5.65,"dif":0.0},{"k":1,"mes":"2024-09","valor":5.69,"dif":0.04},{"k":2,"mes":"2024-10","valor":5.59,"dif":-0.06},{"k":3,"mes":"2024-11","valor":5.47,"dif":-0.18},{"k":4,"mes":"2024-12","valor":5.4,"dif":-0.25},{"k":5,"mes":"2025-01","valor":5.74,"dif":0.09},{"k":6,"mes":"2025-02","valor":5.81,"dif":0.16},{"k":7,"mes":"2025-03","valor":5.91,"dif":0.26},{"k":8,"mes":"2025-04","valor":6.21,"dif":0.56},{"k":9,"mes":"2025-05","valor":6.38,"dif":0.73},{"k":10,"mes":"2025-06","valor":6.5,"dif":0.85},{"k":11,"mes":"2025-07","valor":6.73,"dif":1.08},{"k":12,"mes":"2025-08","valor":6.97,"dif":1.32},{"k":13,"mes":"2025-09","valor":6.89,"dif":1.24},{"k":14,"mes":"2025-10","valor":6.86,"dif":1.21},{"k":15,"mes":"2025-11","valor":6.94,"dif":1.29},{"k":16,"mes":"2025-12","valor":7.06,"dif":1.41},{"k":17,"mes":"2026-01","valor":7.17,"dif":1.52},{"k":18,"mes":"2026-02","valor":7.42,"dif":1.77},{"k":19,"mes":"2026-03","valor":7.25,"dif":1.6},{"k":20,"mes":"2026-04","valor":7.37,"dif":1.72},{"k":21,"mes":"2026-05","valor":7.56,"dif":1.91},{"k":22,"mes":"2026-06","valor":7.38,"dif":1.73},{"k":23,"mes":"2026-07","valor":7.79,"dif":2.14},{"k":24,"mes":"2026-08","valor":8.03,"dif":2.38},{"k":25,"mes":"2026-09","valor":8.1,"dif":2.45},{"k":26,"mes":"2026-10","valor":8.2,"dif":2.55}]}],"defasagem":[{"indicador":"endividamento","defasagem_meses":0,"meses_comparados":249,"correlacao":0.401},{"indicador":"endividamento","defasagem_meses":1,"meses_comparados":249,"correlacao":0.348},{"indicador":"endividamento","defasagem_meses":2,"meses_comparados":249,"correlacao":0.287},{"indicador":"endividamento","defasagem_meses":3,"meses_comparados":249,"correlacao":0.22},{"indicador":"endividamento","defasagem_meses":4,"meses_comparados":249,"correlacao":0.148},{"indicador":"endividamento","defasagem_meses":5,"meses_comparados":249,"correlacao":0.074},{"indicador":"endividamento","defasagem_meses":6,"meses_comparados":249,"correlacao":0.001},{"indicador":"endividamento","defasagem_meses":7,"meses_comparados":249,"correlacao":-0.07},{"indicador":"endividamento","defasagem_meses":8,"meses_comparados":249,"correlacao":-0.137},{"indicador":"endividamento","defasagem_meses":9,"meses_comparados":249,"correlacao":-0.202},{"indicador":"endividamento","defasagem_meses":10,"meses_comparados":249,"correlacao":-0.263},{"indicador":"endividamento","defasagem_meses":11,"meses_comparados":249,"correlacao":-0.32},{"indicador":"endividamento","defasagem_meses":12,"meses_comparados":249,"correlacao":-0.37},{"indicador":"endividamento","defasagem_meses":13,"meses_comparados":249,"correlacao":-0.413},{"indicador":"endividamento","defasagem_meses":14,"meses_comparados":249,"correlacao":-0.449},{"indicador":"endividamento","defasagem_meses":15,"meses_comparados":249,"correlacao":-0.48},{"indicador":"endividamento","defasagem_meses":16,"meses_comparados":249,"correlacao":-0.502},{"indicador":"endividamento","defasagem_meses":17,"meses_comparados":249,"correlacao":-0.515},{"indicador":"endividamento","defasagem_meses":18,"meses_comparados":249,"correlacao":-0.521},{"indicador":"endividamento","defasagem_meses":19,"meses_comparados":249,"correlacao":-0.519},{"indicador":"endividamento","defasagem_meses":20,"meses_comparados":249,"correlacao":-0.509},{"indicador":"endividamento","defasagem_meses":21,"meses_comparados":249,"correlacao":-0.493},{"indicador":"endividamento","defasagem_meses":22,"meses_comparados":249,"correlacao":-0.471},{"indicador":"endividamento","defasagem_meses":23,"meses_comparados":249,"correlacao":-0.444},{"indicador":"endividamento","defasagem_meses":24,"meses_comparados":249,"correlacao":-0.413},{"indicador":"ibc_br","defasagem_meses":0,"meses_comparados":273,"correlacao":-0.116},{"indicador":"ibc_br","defasagem_meses":1,"meses_comparados":272,"correlacao":-0.185},{"indicador":"ibc_br","defasagem_meses":2,"meses_comparados":271,"correlacao":-0.248},{"indicador":"ibc_br","defasagem_meses":3,"meses_comparados":270,"correlacao":-0.299},{"indicador":"ibc_br","defasagem_meses":4,"meses_comparados":269,"correlacao":-0.337},{"indicador":"ibc_br","defasagem_meses":5,"meses_comparados":268,"correlacao":-0.359},{"indicador":"ibc_br","defasagem_meses":6,"meses_comparados":267,"correlacao":-0.373},{"indicador":"ibc_br","defasagem_meses":7,"meses_comparados":266,"correlacao":-0.372},{"indicador":"ibc_br","defasagem_meses":8,"meses_comparados":265,"correlacao":-0.37},{"indicador":"ibc_br","defasagem_meses":9,"meses_comparados":264,"correlacao":-0.358},{"indicador":"ibc_br","defasagem_meses":10,"meses_comparados":263,"correlacao":-0.336},{"indicador":"ibc_br","defasagem_meses":11,"meses_comparados":262,"correlacao":-0.303},{"indicador":"ibc_br","defasagem_meses":12,"meses_comparados":261,"correlacao":-0.265},{"indicador":"ibc_br","defasagem_meses":13,"meses_comparados":260,"correlacao":-0.224},{"indicador":"ibc_br","defasagem_meses":14,"meses_comparados":259,"correlacao":-0.185},{"indicador":"ibc_br","defasagem_meses":15,"meses_comparados":258,"correlacao":-0.148},{"indicador":"ibc_br","defasagem_meses":16,"meses_comparados":257,"correlacao":-0.111},{"indicador":"ibc_br","defasagem_meses":17,"meses_comparados":256,"correlacao":-0.082},{"indicador":"ibc_br","defasagem_meses":18,"meses_comparados":255,"correlacao":-0.056},{"indicador":"ibc_br","defasagem_meses":19,"meses_comparados":254,"correlacao":-0.027},{"indicador":"ibc_br","defasagem_meses":20,"meses_comparados":253,"correlacao":0.004},{"indicador":"ibc_br","defasagem_meses":21,"meses_comparados":252,"correlacao":0.032},{"indicador":"ibc_br","defasagem_meses":22,"meses_comparados":251,"correlacao":0.06},{"indicador":"ibc_br","defasagem_meses":23,"meses_comparados":250,"correlacao":0.085},{"indicador":"ibc_br","defasagem_meses":24,"meses_comparados":249,"correlacao":0.11},{"indicador":"inadimplencia","defasagem_meses":0,"meses_comparados":176,"correlacao":0.349},{"indicador":"inadimplencia","defasagem_meses":1,"meses_comparados":176,"correlacao":0.432},{"indicador":"inadimplencia","defasagem_meses":2,"meses_comparados":176,"correlacao":0.507},{"indicador":"inadimplencia","defasagem_meses":3,"meses_comparados":176,"correlacao":0.575},{"indicador":"inadimplencia","defasagem_meses":4,"meses_comparados":176,"correlacao":0.63},{"indicador":"inadimplencia","defasagem_meses":5,"meses_comparados":176,"correlacao":0.672},{"indicador":"inadimplencia","defasagem_meses":6,"meses_comparados":176,"correlacao":0.698},{"indicador":"inadimplencia","defasagem_meses":7,"meses_comparados":176,"correlacao":0.712},{"indicador":"inadimplencia","defasagem_meses":8,"meses_comparados":176,"correlacao":0.711},{"indicador":"inadimplencia","defasagem_meses":9,"meses_comparados":176,"correlacao":0.694},{"indicador":"inadimplencia","defasagem_meses":10,"meses_comparados":176,"correlacao":0.666},{"indicador":"inadimplencia","defasagem_meses":11,"meses_comparados":176,"correlacao":0.624},{"indicador":"inadimplencia","defasagem_meses":12,"meses_comparados":176,"correlacao":0.567},{"indicador":"inadimplencia","defasagem_meses":13,"meses_comparados":176,"correlacao":0.502},{"indicador":"inadimplencia","defasagem_meses":14,"meses_comparados":176,"correlacao":0.431},{"indicador":"inadimplencia","defasagem_meses":15,"meses_comparados":176,"correlacao":0.352},{"indicador":"inadimplencia","defasagem_meses":16,"meses_comparados":176,"correlacao":0.271},{"indicador":"inadimplencia","defasagem_meses":17,"meses_comparados":176,"correlacao":0.189},{"indicador":"inadimplencia","defasagem_meses":18,"meses_comparados":176,"correlacao":0.109},{"indicador":"inadimplencia","defasagem_meses":19,"meses_comparados":176,"correlacao":0.033},{"indicador":"inadimplencia","defasagem_meses":20,"meses_comparados":176,"correlacao":-0.041},{"indicador":"inadimplencia","defasagem_meses":21,"meses_comparados":176,"correlacao":-0.107},{"indicador":"inadimplencia","defasagem_meses":22,"meses_comparados":176,"correlacao":-0.171},{"indicador":"inadimplencia","defasagem_meses":23,"meses_comparados":176,"correlacao":-0.226},{"indicador":"inadimplencia","defasagem_meses":24,"meses_comparados":176,"correlacao":-0.27}],"carga":[{"codigo":432,"nome":"Meta Selic definida pelo Copom","executado_em":"2026-12-07T17:52:58+00:00","status":"ok","pedido_desde":"2026-10-01","recebidas":70,"novas":0,"revisadas":0,"futuras_descartadas":2,"alertas":"","ultima_data":"2026-12-07","linhas_no_banco":8742,"execucoes_registradas":2},{"codigo":21112,"nome":"Inadimplência das pessoas físicas, crédito livre","executado_em":"2026-12-07T17:52:58+00:00","status":"ok","pedido_desde":"2024-10-01","recebidas":25,"novas":0,"revisadas":0,"futuras_descartadas":0,"alertas":"","ultima_data":"2026-10-01","linhas_no_banco":188,"execucoes_registradas":2},{"codigo":24364,"nome":"IBC-Br com ajuste sazonal","executado_em":"2026-12-07T17:52:58+00:00","status":"ok","pedido_desde":"2003-01-01","recebidas":285,"novas":0,"revisadas":0,"futuras_descartadas":0,"alertas":"","ultima_data":"2026-09-01","linhas_no_banco":285,"execucoes_registradas":2},{"codigo":29037,"nome":"Endividamento das famílias com o SFN (RNDBF)","executado_em":"2026-12-07T17:52:58+00:00","status":"ok","pedido_desde":"2024-09-01","recebidas":25,"novas":0,"revisadas":0,"futuras_descartadas":0,"alertas":"","ultima_data":"2026-09-01","linhas_no_banco":261,"execucoes_registradas":2}],"decisoes":[{"data":"2003-01-23","de":25.0,"para":25.5,"variacao_pp":0.5,"direcao":"alta","ciclo":1},{"data":"2003-02-20","de":25.5,"para":26.5,"variacao_pp":1.0,"direcao":"alta","ciclo":1},{"data":"2003-06-20","de":26.5,"para":26.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":2},{"data":"2003-07-24","de":26.0,"para":24.5,"variacao_pp":-1.5,"direcao":"baixa","ciclo":2},{"data":"2003-08-21","de":24.5,"para":22.0,"variacao_pp":-2.5,"direcao":"baixa","ciclo":2},{"data":"2003-09-18","de":22.0,"para":20.0,"variacao_pp":-2.0,"direcao":"baixa","ciclo":2},{"data":"2003-10-23","de":20.0,"para":19.0,"variacao_pp":-1.0,"direcao":"baixa","ciclo":2},{"data":"2003-11-20","de":19.0,"para":17.5,"variacao_pp":-1.5,"direcao":"baixa","ciclo":2},{"data":"2003-12-18","de":17.5,"para":16.5,"variacao_pp":-1.0,"direcao":"baixa","ciclo":2},{"data":"2004-03-18","de":16.5,"para":16.25,"variacao_pp":-0.25,"direcao":"baixa","ciclo":2},{"data":"2004-04-15","de":16.25,"para":16.0,"variacao_pp":-0.25,"direcao":"baixa","ciclo":2},{"data":"2004-09-16","de":16.0,"para":16.25,"variacao_pp":0.25,"direcao":"alta","ciclo":3},{"data":"2004-10-21","de":16.25,"para":16.75,"variacao_pp":0.5,"direcao":"alta","ciclo":3},{"data":"2004-11-18","de":16.75,"para":17.25,"variacao_pp":0.5,"direcao":"alta","ciclo":3},{"data":"2004-12-16","de":17.25,"para":17.75,"variacao_pp":0.5,"direcao":"alta","ciclo":3},{"data":"2005-01-20","de":17.75,"para":18.25,"variacao_pp":0.5,"direcao":"alta","ciclo":3},{"data":"2005-02-17","de":18.25,"para":18.75,"variacao_pp":0.5,"direcao":"alta","ciclo":3},{"data":"2005-03-17","de":18.75,"para":19.25,"variacao_pp":0.5,"direcao":"alta","ciclo":3},{"data":"2005-04-21","de":19.25,"para":19.5,"variacao_pp":0.25,"direcao":"alta","ciclo":3},{"data":"2005-05-19","de":19.5,"para":19.75,"variacao_pp":0.25,"direcao":"alta","ciclo":3},{"data":"2005-09-15","de":19.75,"para":19.5,"variacao_pp":-0.25,"direcao":"baixa","ciclo":4},{"data":"2005-10-20","de":19.5,"para":19.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2005-11-24","de":19.0,"para":18.5,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2005-12-15","de":18.5,"para":18.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2006-01-19","de":18.0,"para":17.25,"variacao_pp":-0.75,"direcao":"baixa","ciclo":4},{"data":"2006-03-09","de":17.25,"para":16.5,"variacao_pp":-0.75,"direcao":"baixa","ciclo":4},{"data":"2006-04-20","de":16.5,"para":15.75,"variacao_pp":-0.75,"direcao":"baixa","ciclo":4},{"data":"2006-06-01","de":15.75,"para":15.25,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2006-07-20","de":15.25,"para":14.75,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2006-08-31","de":14.75,"para":14.25,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2006-10-19","de":14.25,"para":13.75,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2006-11-30","de":13.75,"para":13.25,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2007-01-25","de":13.25,"para":13.0,"variacao_pp":-0.25,"direcao":"baixa","ciclo":4},{"data":"2007-03-08","de":13.0,"para":12.75,"variacao_pp":-0.25,"direcao":"baixa","ciclo":4},{"data":"2007-04-19","de":12.75,"para":12.5,"variacao_pp":-0.25,"direcao":"baixa","ciclo":4},{"data":"2007-06-08","de":12.5,"para":12.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2007-07-19","de":12.0,"para":11.5,"variacao_pp":-0.5,"direcao":"baixa","ciclo":4},{"data":"2007-09-06","de":11.5,"para":11.25,"variacao_pp":-0.25,"direcao":"baixa","ciclo":4},{"data":"2008-04-17","de":11.25,"para":11.75,"variacao_pp":0.5,"direcao":"alta","ciclo":5},{"data":"2008-06-05","de":11.75,"para":12.25,"variacao_pp":0.5,"direcao":"alta","ciclo":5},{"data":"2008-07-24","de":12.25,"para":13.0,"variacao_pp":0.75,"direcao":"alta","ciclo":5},{"data":"2008-09-11","de":13.0,"para":13.75,"variacao_pp":0.75,"direcao":"alta","ciclo":5},{"data":"2009-01-22","de":13.75,"para":12.75,"variacao_pp":-1.0,"direcao":"baixa","ciclo":6},{"data":"2009-03-12","de":12.75,"para":11.25,"variacao_pp":-1.5,"direcao":"baixa","ciclo":6},{"data":"2009-04-30","de":11.25,"para":10.25,"variacao_pp":-1.0,"direcao":"baixa","ciclo":6},{"data":"2009-06-12","de":10.25,"para":9.25,"variacao_pp":-1.0,"direcao":"baixa","ciclo":6},{"data":"2009-07-23","de":9.25,"para":8.75,"variacao_pp":-0.5,"direcao":"baixa","ciclo":6},{"data":"2010-04-29","de":8.75,"para":9.5,"variacao_pp":0.75,"direcao":"alta","ciclo":7},{"data":"2010-06-10","de":9.5,"para":10.25,"variacao_pp":0.75,"direcao":"alta","ciclo":7},{"data":"2010-07-22","de":10.25,"para":10.75,"variacao_pp":0.5,"direcao":"alta","ciclo":7},{"data":"2011-01-20","de":10.75,"para":11.25,"variacao_pp":0.5,"direcao":"alta","ciclo":7},{"data":"2011-03-03","de":11.25,"para":11.75,"variacao_pp":0.5,"direcao":"alta","ciclo":7},{"data":"2011-04-25","de":11.75,"para":12.0,"variacao_pp":0.25,"direcao":"alta","ciclo":7},{"data":"2011-06-09","de":12.0,"para":12.25,"variacao_pp":0.25,"direcao":"alta","ciclo":7},{"data":"2011-07-21","de":12.25,"para":12.5,"variacao_pp":0.25,"direcao":"alta","ciclo":7},{"data":"2011-09-01","de":12.5,"para":12.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":8},{"data":"2011-10-20","de":12.0,"para":11.5,"variacao_pp":-0.5,"direcao":"baixa","ciclo":8},{"data":"2011-12-01","de":11.5,"para":11.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":8},{"data":"2012-01-19","de":11.0,"para":10.5,"variacao_pp":-0.5,"direcao":"baixa","ciclo":8},{"data":"2012-03-08","de":10.5,"para":9.75,"variacao_pp":-0.75,"direcao":"baixa","ciclo":8},{"data":"2012-04-19","de":9.75,"para":9.0,"variacao_pp":-0.75,"direcao":"baixa","ciclo":8},{"data":"2012-05-31","de":9.0,"para":8.5,"variacao_pp":-0.5,"direcao":"baixa","ciclo":8},{"data":"2012-07-12","de":8.5,"para":8.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":8},{"data":"2012-08-30","de":8.0,"para":7.5,"variacao_pp":-0.5,"direcao":"baixa","ciclo":8},{"data":"2012-10-11","de":7.5,"para":7.25,"variacao_pp":-0.25,"direcao":"baixa","ciclo":8},{"data":"2013-04-18","de":7.25,"para":7.5,"variacao_pp":0.25,"direcao":"alta","ciclo":9},{"data":"2013-05-30","de":7.5,"para":8.0,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2013-07-11","de":8.0,"para":8.5,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2013-08-29","de":8.5,"para":9.0,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2013-10-10","de":9.0,"para":9.5,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2013-11-28","de":9.5,"para":10.0,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2014-01-16","de":10.0,"para":10.5,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2014-02-27","de":10.5,"para":10.75,"variacao_pp":0.25,"direcao":"alta","ciclo":9},{"data":"2014-04-03","de":10.75,"para":11.0,"variacao_pp":0.25,"direcao":"alta","ciclo":9},{"data":"2014-10-30","de":11.0,"para":11.25,"variacao_pp":0.25,"direcao":"alta","ciclo":9},{"data":"2014-12-04","de":11.25,"para":11.75,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2015-01-22","de":11.75,"para":12.25,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2015-03-05","de":12.25,"para":12.75,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2015-04-30","de":12.75,"para":13.25,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2015-06-04","de":13.25,"para":13.75,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2015-07-30","de":13.75,"para":14.25,"variacao_pp":0.5,"direcao":"alta","ciclo":9},{"data":"2016-10-20","de":14.25,"para":14.0,"variacao_pp":-0.25,"direcao":"baixa","ciclo":10},{"data":"2016-12-01","de":14.0,"para":13.75,"variacao_pp":-0.25,"direcao":"baixa","ciclo":10},{"data":"2017-01-12","de":13.75,"para":13.0,"variacao_pp":-0.75,"direcao":"baixa","ciclo":10},{"data":"2017-02-23","de":13.0,"para":12.25,"variacao_pp":-0.75,"direcao":"baixa","ciclo":10},{"data":"2017-04-13","de":12.25,"para":11.25,"variacao_pp":-1.0,"direcao":"baixa","ciclo":10},{"data":"2017-06-01","de":11.25,"para":10.25,"variacao_pp":-1.0,"direcao":"baixa","ciclo":10},{"data":"2017-07-27","de":10.25,"para":9.25,"variacao_pp":-1.0,"direcao":"baixa","ciclo":10},{"data":"2017-09-08","de":9.25,"para":8.25,"variacao_pp":-1.0,"direcao":"baixa","ciclo":10},{"data":"2017-10-26","de":8.25,"para":7.5,"variacao_pp":-0.75,"direcao":"baixa","ciclo":10},{"data":"2017-12-07","de":7.5,"para":7.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":10},{"data":"2018-02-08","de":7.0,"para":6.75,"variacao_pp":-0.25,"direcao":"baixa","ciclo":10},{"data":"2018-03-22","de":6.75,"para":6.5,"variacao_pp":-0.25,"direcao":"baixa","ciclo":10},{"data":"2019-08-01","de":6.5,"para":6.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":10},{"data":"2019-09-19","de":6.0,"para":5.5,"variacao_pp":-0.5,"direcao":"baixa","ciclo":10},{"data":"2019-10-31","de":5.5,"para":5.0,"variacao_pp":-0.5,"direcao":"baixa","ciclo":10},{"data":"2019-12-12","de":5.0,"para":4.5,"variacao_pp":-0.5,"direcao":"baixa","ciclo":10},{"data":"2020-02-06","de":4.5,"para":4.25,"variacao_pp":-0.25,"direcao":"baixa","ciclo":10},{"data":"2020-03-19","de":4.25,"para":3.75,"variacao_pp":-0.5,"direcao":"baixa","ciclo":10},{"data":"2020-05-07","de":3.75,"para":3.0,"variacao_pp":-0.75,"direcao":"baixa","ciclo":10},{"data":"2020-06-18","de":3.0,"para":2.25,"variacao_pp":-0.75,"direcao":"baixa","ciclo":10},{"data":"2020-08-06","de":2.25,"para":2.0,"variacao_pp":-0.25,"direcao":"baixa","ciclo":10},{"data":"2021-03-18","de":2.0,"para":2.75,"variacao_pp":0.75,"direcao":"alta","ciclo":11},{"data":"2021-05-06","de":2.75,"para":3.5,"variacao_pp":0.75,"direcao":"alta","ciclo":11},{"data":"2021-06-17","de":3.5,"para":4.25,"variacao_pp":0.75,"direcao":"alta","ciclo":11},{"data":"2021-08-05","de":4.25,"para":5.25,"variacao_pp":1.0,"direcao":"alta","ciclo":11},{"data":"2021-09-23","de":5.25,"para":6.25,"variacao_pp":1.0,"direcao":"alta","ciclo":11},{"data":"2021-10-28","de":6.25,"para":7.75,"variacao_pp":1.5,"direcao":"alta","ciclo":11},{"data":"2021-12-09","de":7.75,"para":9.25,"variacao_pp":1.5,"direcao":"alta","ciclo":11},{"data":"2022-02-03","de":9.25,"para":10.75,"variacao_pp":1.5,"direcao":"alta","ciclo":11},{"data":"2022-03-17","de":10.75,"para":11.75,"variacao_pp":1.0,"direcao":"alta","ciclo":11},{"data":"2022-05-05","de":11.75,"para":12.75,"variacao_pp":1.0,"direcao":"alta","ciclo":11},{"data":"2022-06-16","de":12.75,"para":13.25,"variacao_pp":0.5,"direcao":"alta","ciclo":11},{"data":"2022-08-04","de":13.25,"para":13.75,"variacao_pp":0.5,"direcao":"alta","ciclo":11},{"data":"2023-08-03","de":13.75,"para":13.25,"variacao_pp":-0.5,"direcao":"baixa","ciclo":12},{"data":"2023-09-21","de":13.25,"para":12.75,"variacao_pp":-0.5,"direcao":"baixa","ciclo":12},{"data":"2023-11-02","de":12.75,"para":12.25,"variacao_pp":-0.5,"direcao":"baixa","ciclo":12},{"data":"2023-12-14","de":12.25,"para":11.75,"variacao_pp":-0.5,"direcao":"baixa","ciclo":12},{"data":"2024-02-01","de":11.75,"para":11.25,"variacao_pp":-0.5,"direcao":"baixa","ciclo":12},{"data":"2024-03-21","de":11.25,"para":10.75,"variacao_pp":-0.5,"direcao":"baixa","ciclo":12},{"data":"2024-05-09","de":10.75,"para":10.5,"variacao_pp":-0.25,"direcao":"baixa","ciclo":12},{"data":"2024-09-19","de":10.5,"para":10.75,"variacao_pp":0.25,"direcao":"alta","ciclo":13},{"data":"2024-11-07","de":10.75,"para":11.25,"variacao_pp":0.5,"direcao":"alta","ciclo":13},{"data":"2024-12-12","de":11.25,"para":12.25,"variacao_pp":1.0,"direcao":"alta","ciclo":13},{"data":"2025-01-30","de":12.25,"para":13.25,"variacao_pp":1.0,"direcao":"alta","ciclo":13},{"data":"2025-03-20","de":13.25,"para":14.25,"variacao_pp":1.0,"direcao":"alta","ciclo":13},{"data":"2025-05-08","de":14.25,"para":14.75,"variacao_pp":0.5,"direcao":"alta","ciclo":13},{"data":"2025-06-19","de":14.75,"para":15.0,"variacao_pp":0.25,"direcao":"alta","ciclo":13},{"data":"2026-03-19","de":15.0,"para":14.75,"variacao_pp":-0.25,"direcao":"baixa","ciclo":14},{"data":"2026-04-30","de":14.75,"para":14.5,"variacao_pp":-0.25,"direcao":"baixa","ciclo":14},{"data":"2026-06-18","de":14.5,"para":14.25,"variacao_pp":-0.25,"direcao":"baixa","ciclo":14},{"data":"2026-08-06","de":14.25,"para":14.0,"variacao_pp":-0.25,"direcao":"baixa","ciclo":14},{"data":"2026-09-17","de":14.0,"para":13.75,"variacao_pp":-0.25,"direcao":"baixa","ciclo":14}]}</script>
+<script>
+(function () {
+  "use strict";
+  document.documentElement.classList.add("com-js");
+  var D = JSON.parse(document.getElementById("dados").textContent);
+  var calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  // ---------- formatação ----------
+  function num(v, casas) {
+    if (v === null || v === undefined || isNaN(v)) return "sem dado";
+    return v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  }
+  function sinal(v, casas) { return v === null || v === undefined ? "sem dado" : (v > 0 ? "+" : "") + num(v, casas); }
+  var MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  function rotMes(m) { var p = m.split("-"); return MESES[+p[1] - 1] + "/" + p[0].slice(2); }
+  function mesIdx(m) { return +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1); }
+  function el(tag, cls, texto) { var e = document.createElement(tag); if (cls) e.className = cls; if (texto !== undefined) e.textContent = texto; return e; }
+  function s(tag, attrs, pai) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (pai) pai.appendChild(e);
+    return e;
+  }
+  function texto(pai, x, y, t, attrs) { var e = s("text", attrs || {}, pai); e.setAttribute("x", x); e.setAttribute("y", y); e.textContent = t; return e; }
+
+  // passos "redondos" para o eixo y
+  function marcas(min, max, quantas) {
+    var bruto = (max - min) / quantas, mag = Math.pow(10, Math.floor(Math.log10(bruto)));
+    var passo = [1, 2, 2.5, 5, 10].map(function (f) { return f * mag; }).find(function (p) { return p >= bruto; });
+    var ini = Math.floor(min / passo) * passo, fim = Math.ceil(max / passo) * passo, saida = [];
+    for (var v = ini; v <= fim + passo / 2; v += passo) saida.push(+v.toFixed(6));
+    return saida;
+  }
+
+  // ---------- dica flutuante ----------
+  var dica = document.getElementById("dica");
+  function mostrarDica(linhas, x, y) {
+    dica.textContent = "";
+    linhas.forEach(function (l, i) { dica.appendChild(el(i === 0 ? "b" : "div", null, l)); });
+    dica.classList.add("visivel");
+    var w = dica.offsetWidth, h = dica.offsetHeight;
+    var left = Math.min(Math.max(8, x - w / 2), window.innerWidth - w - 8);
+    var top = y - h - 14; if (top < 64) top = y + 24;
+    dica.style.transform = "translate(" + Math.round(left) + "px," + Math.round(top) + "px)";
+  }
+  function esconderDica() { dica.classList.remove("visivel"); }
+  window.addEventListener("scroll", esconderDica, { passive: true });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") esconderDica(); });
+
+  function alternar(grupo, aoMudar) {
+    var botoes = grupo.querySelectorAll(".chip");
+    botoes.forEach(function (b) {
+      b.addEventListener("click", function () {
+        botoes.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+        aoMudar(b.dataset.valor);
+      });
+    });
+  }
+
+  // ---------- carimbo: uma ficha por série ----------
+  var NOMES = { 432: "Meta Selic", 24364: "IBC-Br", 21112: "Inadimplência PF", 29037: "Endividamento" };
+  var fichas = document.getElementById("fichas");
+  D.carga.forEach(function (c) {
+    var li = el("li");
+    li.appendChild(el("b", null, NOMES[c.codigo] + " (" + c.codigo + ")"));
+    li.appendChild(el("span", null, (c.status === "ok" ? "ok" : "falhou") + " · último dado " + rotMes(c.ultima_data)));
+    li.appendChild(el("span", null, num(c.novas || 0, 0) + " novas, " + num(c.revisadas || 0, 0) + " revisadas"));
+    fichas.appendChild(li);
+  });
+  if (D.carga.some(function (c) { return c.status !== "ok"; })) document.getElementById("estado-carga").classList.add("falha");
+
+  // ---------- dados mensais ----------
+  var COL = { selic: 1, ibc_br: 2, inadimplencia: 3, endividamento: 4 };
+  var IND = {
+    selic: { nome: "Meta Selic", unidade: "% ao ano", fmt: function (v) { return num(v, 2) + "%"; }, varFmt: function (v) { return sinal(v, 2) + " p.p."; }, degrau: true, pct: false },
+    ibc_br: { nome: "IBC-Br com ajuste sazonal", unidade: "índice, 2002 = 100", fmt: function (v) { return num(v, 1); }, varFmt: function (v) { return sinal(v, 1) + "%"; }, degrau: false, pct: true },
+    inadimplencia: { nome: "Inadimplência das pessoas físicas, crédito livre", unidade: "% da carteira", fmt: function (v) { return num(v, 2) + "%"; }, varFmt: function (v) { return sinal(v, 2) + " p.p."; }, degrau: false, pct: false },
+    endividamento: { nome: "Endividamento das famílias com o SFN", unidade: "% da renda de 12 meses", fmt: function (v) { return num(v, 1) + "%"; }, varFmt: function (v) { return sinal(v, 1) + " p.p."; }, degrau: false, pct: false }
+  };
+  var porMes = {};
+  D.mensal.forEach(function (r) { porMes[r[0]] = r; });
+  function valor(mes, ind) { var r = porMes[mes]; return r ? r[COL[ind]] : null; }
+  function var12(mes, ind) {
+    var i = mesIdx(mes) - 12, m = String(Math.floor(i / 12)) + "-" + String(i % 12 + 1).padStart(2, "0");
+    var a = valor(mes, ind), b = valor(m, ind);
+    if (a === null || b === null) return null;
+    return IND[ind].pct ? 100 * (a / b - 1) : a - b;
+  }
+  var FAIXAS = D.ciclos.filter(function (c) { return c.direcao === "alta"; }).map(function (c) {
+    return [mesIdx(c.primeira_decisao.slice(0, 7)), mesIdx(c.ultima_decisao.slice(0, 7))];
+  });
+
+  // ---------- gráfico de linha com Selic embaixo (mesmo eixo x, escalas y separadas) ----------
+  var est = { ind: "inadimplencia", meses: 60, faixas: true, primeira: true };
+  var hostSerie = document.getElementById("graf-serie");
+
+  function desenharSerie() {
+    var ind = est.ind, cfg = IND[ind];
+    var todos = D.mensal.filter(function (r) { return r[COL[ind]] !== null; });
+    var fimIdx = mesIdx(D.mensal[D.mensal.length - 1][0]);
+    var iniIdx = est.meses ? fimIdx - est.meses + 1 : mesIdx(todos[0][0]);
+    var pts = todos.filter(function (r) { return mesIdx(r[0]) >= iniIdx; }).map(function (r) { return { i: mesIdx(r[0]), mes: r[0], v: r[COL[ind]] }; });
+    var comSelic = ind !== "selic";
+    var selic = D.mensal.filter(function (r) { return mesIdx(r[0]) >= iniIdx; }).map(function (r) { return { i: mesIdx(r[0]), mes: r[0], v: r[1] }; });
+
+    var W = Math.max(300, hostSerie.clientWidth), estreito = W < 560;
+    var m = { l: 46, r: estreito ? 14 : 22, t: 14 }, H1 = estreito ? 220 : 290, gap = 34, H2 = comSelic ? (estreito ? 72 : 92) : 0;
+    var H = m.t + H1 + 26 + (comSelic ? gap + H2 + 22 : 0);
+    var x0 = iniIdx, x1 = fimIdx;
+    function X(i) { return m.l + (i - x0) / Math.max(1, x1 - x0) * (W - m.l - m.r); }
+    var vals = pts.map(function (p) { return p.v; });
+    var vmin = Math.min.apply(null, vals), vmax = Math.max.apply(null, vals);
+    if (ind === "selic") vmin = 0;
+    var folga = (vmax - vmin) * 0.08 || 1;
+    var ticks = marcas(vmin - (ind === "selic" ? 0 : folga), vmax + folga, estreito ? 4 : 5);
+    var y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    function Y(v) { return m.t + (1 - (v - y0) / (y1 - y0)) * H1; }
+    var sTop = m.t + H1 + 26 + gap, sMax = Math.max.apply(null, selic.map(function (p) { return p.v; }));
+    var sTicks = marcas(0, sMax, 2);
+    function YS(v) { return sTop + (1 - v / sTicks[sTicks.length - 1]) * H2; }
+
+    hostSerie.textContent = "";
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "img", tabindex: "0",
+      "aria-label": cfg.nome + ", " + rotMes(pts[0].mes) + " a " + rotMes(pts[pts.length - 1].mes) + ". Use as setas para percorrer os meses." }, hostSerie);
+
+    if (est.faixas) FAIXAS.forEach(function (f) {
+      var a = Math.max(f[0], x0), b = Math.min(f[1], x1);
+      if (b < x0 || a > x1) return;
+      s("rect", { class: "faixa", x: X(a), y: m.t, width: Math.max(2, X(b) - X(a)), height: H1 }, svg);
+      if (comSelic) s("rect", { class: "faixa", x: X(a), y: sTop, width: Math.max(2, X(b) - X(a)), height: H2 }, svg);
+    });
+    ticks.forEach(function (t) {
+      s("line", { class: "grade", x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, svg);
+      texto(svg, m.l - 8, Y(t) + 4, num(t, t % 1 ? 1 : 0), { "text-anchor": "end" });
+    });
+    // anos no eixo x
+    var anos = (x1 - x0) / 12, passoAno = anos > 14 ? (estreito ? 5 : 3) : anos > 6 ? (estreito ? 2 : 1) : 1;
+    for (var a = Math.ceil(x0 / 12); a * 12 <= x1; a++) {
+      if (a % passoAno) continue;
+      var xa = X(a * 12);
+      s("line", { class: "grade", x1: xa, x2: xa, y1: m.t + H1, y2: m.t + H1 + 5 }, svg);
+      texto(svg, xa, m.t + H1 + 19, String(a), { "text-anchor": "middle" });
+    }
+    function caminho(lista, fy, degrau) {
+      var d = "";
+      lista.forEach(function (p, k) {
+        if (k === 0) d += "M" + X(p.i) + "," + fy(p.v);
+        else if (degrau) d += "H" + X(p.i) + "V" + fy(p.v);
+        else d += "L" + X(p.i) + "," + fy(p.v);
+      });
+      return d;
+    }
+    var linha = s("path", { class: "traco", d: caminho(pts, Y, cfg.degrau), stroke: ind === "selic" ? "var(--tinta)" : "var(--cobalto)" }, svg);
+    if (est.primeira && !calmo) { var comp = linha.getTotalLength(); linha.style.setProperty("--comp", comp); linha.classList.add("desenho"); }
+    est.primeira = false;
+    var ult = pts[pts.length - 1];
+    s("circle", { cx: X(ult.i), cy: Y(ult.v), r: 6, fill: "var(--marca-texto)", stroke: "var(--tinta)", "stroke-width": 1.5 }, svg);
+    texto(svg, X(ult.i) - 10, Y(ult.v) - 12, cfg.fmt(ult.v), { class: "rot-forte", "text-anchor": "end" });
+
+    if (comSelic) {
+      texto(svg, m.l, sTop - 10, "Meta Selic (% ao ano), mesmo período", { class: "rot-forte", style: "font-size:12px" });
+      sTicks.forEach(function (t) {
+        s("line", { class: "grade", x1: m.l, x2: W - m.r, y1: YS(t), y2: YS(t) }, svg);
+        texto(svg, m.l - 8, YS(t) + 4, num(t, 0), { "text-anchor": "end" });
+      });
+      s("path", { class: "traco", d: caminho(selic, YS, true), stroke: "var(--tinta)", "stroke-width": 1.75 }, svg);
+    }
+
+    // mira (mouse, toque e teclado)
+    var mira = s("line", { class: "mira", y1: m.t, y2: comSelic ? sTop + H2 : m.t + H1, visibility: "hidden" }, svg);
+    var ponto = s("circle", { r: 5, fill: "var(--cobalto)", stroke: "var(--folha)", "stroke-width": 2, visibility: "hidden" }, svg);
+    var pontoS = s("circle", { r: 4, fill: "var(--tinta)", stroke: "var(--folha)", "stroke-width": 2, visibility: "hidden" }, svg);
+    var atual = pts.length - 1;
+    function marcar(k, cx, cy) {
+      atual = Math.max(0, Math.min(pts.length - 1, k));
+      var p = pts[atual], sv = valor(p.mes, "selic");
+      mira.setAttribute("x1", X(p.i)); mira.setAttribute("x2", X(p.i)); mira.setAttribute("visibility", "visible");
+      ponto.setAttribute("cx", X(p.i)); ponto.setAttribute("cy", Y(p.v)); ponto.setAttribute("visibility", "visible");
+      if (comSelic && sv !== null) { pontoS.setAttribute("cx", X(p.i)); pontoS.setAttribute("cy", YS(sv)); pontoS.setAttribute("visibility", "visible"); }
+      var v12 = var12(p.mes, ind);
+      var linhas = [rotMes(p.mes), cfg.nome + ": " + cfg.fmt(p.v)];
+      if (v12 !== null) linhas.push("Em 12 meses: " + cfg.varFmt(v12));
+      if (comSelic && sv !== null) linhas.push("Meta Selic: " + num(sv, 2) + "%");
+      if (cx === undefined) { var r = svg.getBoundingClientRect(); cx = r.left + X(p.i) * r.width / W; cy = r.top + Y(p.v) * r.height / H; }
+      mostrarDica(linhas, cx, cy);
+    }
+    function soltar() { [mira, ponto, pontoS].forEach(function (e) { e.setAttribute("visibility", "hidden"); }); esconderDica(); }
+    function perto(ev) {
+      var r = svg.getBoundingClientRect(), xi = (ev.clientX - r.left) * W / r.width;
+      var i = x0 + (xi - m.l) / (W - m.l - m.r) * (x1 - x0), melhor = 0;
+      pts.forEach(function (p, k) { if (Math.abs(p.i - i) < Math.abs(pts[melhor].i - i)) melhor = k; });
+      return melhor;
+    }
+    svg.addEventListener("pointermove", function (ev) { marcar(perto(ev), ev.clientX, ev.clientY); });
+    svg.addEventListener("pointerdown", function (ev) { marcar(perto(ev), ev.clientX, ev.clientY); });
+    svg.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse") soltar(); });
+    svg.addEventListener("blur", soltar);
+    svg.addEventListener("keydown", function (ev) {
+      var mapa = { ArrowLeft: -1, ArrowRight: 1, PageDown: -12, PageUp: 12 };
+      if (ev.key in mapa) { ev.preventDefault(); marcar(atual + mapa[ev.key]); }
+      else if (ev.key === "Home") { ev.preventDefault(); marcar(0); }
+      else if (ev.key === "End") { ev.preventDefault(); marcar(pts.length - 1); }
+    });
+    svg.addEventListener("focus", function () { if (svg.matches(":focus-visible")) marcar(atual); });
+
+    // textos
+    document.getElementById("serie-titulo").textContent = cfg.nome + " (" + cfg.unidade + ")";
+    var prim = pts[0], dif = cfg.pct ? 100 * (ult.v / prim.v - 1) : ult.v - prim.v;
+    var maxP = pts.reduce(function (a, b) { return b.v > a.v ? b : a; });
+    var res = document.getElementById("serie-resumo"); res.textContent = "";
+    res.appendChild(document.createTextNode("De " + rotMes(prim.mes) + " a " + rotMes(ult.mes) + ": "));
+    res.appendChild(el("strong", null, cfg.fmt(prim.v) + " para " + cfg.fmt(ult.v) + " (" + cfg.varFmt(dif) + ")"));
+    res.appendChild(document.createTextNode(". Máxima do período: " + cfg.fmt(maxP.v) + " em " + rotMes(maxP.mes) + "."));
+    var leg = document.getElementById("serie-legenda"); leg.textContent = "";
+    function itemLeg(estilo, t) { var li = el("li"), i = el("i", estilo.cls || ""); i.style.background = estilo.cor; li.appendChild(i); li.appendChild(document.createTextNode(t)); leg.appendChild(li); }
+    itemLeg({ cor: ind === "selic" ? "var(--tinta)" : "var(--cobalto)", cls: "linha-leg" }, cfg.nome);
+    if (comSelic) itemLeg({ cor: "var(--tinta)", cls: "linha-leg" }, "Meta Selic (gráfico de baixo)");
+    if (est.faixas) itemLeg({ cor: "var(--faixa-alta)" }, "ciclo de alta da Selic");
+    itemLeg({ cor: "var(--marca-texto)" }, "último dado");
+
+    // tabela do período
+    document.getElementById("tab-serie-col").textContent = cfg.nome.split(" com ")[0] + " (" + cfg.unidade + ")";
+    var corpo = document.querySelector("#tab-serie tbody"); corpo.textContent = "";
+    pts.slice().reverse().forEach(function (p) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, rotMes(p.mes)));
+      tr.appendChild(el("td", "num", cfg.fmt(p.v)));
+      var v12 = var12(p.mes, ind);
+      tr.appendChild(el("td", "num", v12 === null ? "sem dado" : cfg.varFmt(v12)));
+      tr.appendChild(el("td", "num", num(valor(p.mes, "selic"), 2)));
+      corpo.appendChild(tr);
+    });
+  }
+  alternar(document.getElementById("esc-ind"), function (v) { est.ind = v; est.primeira = true; desenharSerie(); });
+  alternar(document.getElementById("esc-periodo"), function (v) { est.meses = +v; est.primeira = true; desenharSerie(); });
+  document.getElementById("mostra-faixas").addEventListener("change", function (e) { est.faixas = e.target.checked; desenharSerie(); });
+
+  // ---------- ciclos de alta: trajetórias ----------
+  var hostCiclos = document.getElementById("graf-ciclos");
+  var CORES_CICLO = ["#9AA2AE", "var(--grafite)", "var(--cobalto)"];
+  function desenharCiclos() {
+    var tr = D.trajetorias, n = tr.length;
+    var W = Math.max(300, hostCiclos.clientWidth), estreito = W < 560;
+    var m = { l: 40, r: estreito ? 12 : 120, t: 14, b: 34 }, H = estreito ? 260 : 300;
+    var todos = []; tr.forEach(function (c) { c.pontos.forEach(function (p) { todos.push(p.dif); }); });
+    var ticks = marcas(Math.min(0, Math.min.apply(null, todos)), Math.max.apply(null, todos), 4);
+    var y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    function X(k) { return m.l + k / 36 * (W - m.l - m.r); }
+    function Y(v) { return m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b); }
+    hostCiclos.textContent = "";
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "img", tabindex: "0",
+      "aria-label": "Variação da inadimplência depois de cada ciclo de alta, de 0 a 36 meses. Use as setas para percorrer os meses." }, hostCiclos);
+    ticks.forEach(function (t) {
+      s("line", { class: t === 0 ? "zero" : "grade", x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, svg);
+      texto(svg, m.l - 8, Y(t) + 4, sinal(t, t % 1 ? 1 : 0), { "text-anchor": "end" });
+    });
+    for (var k = 0; k <= 36; k += 6) texto(svg, X(k), H - m.b + 18, String(k), { "text-anchor": "middle" });
+    texto(svg, X(36), H - 2, "meses depois", { "text-anchor": "end" });
+    tr.forEach(function (c, j) {
+      var cor = CORES_CICLO[CORES_CICLO.length - n + j], atual = j === n - 1;
+      var d = c.pontos.map(function (p, q) { return (q ? "L" : "M") + X(p.k) + "," + Y(p.dif); }).join("");
+      s("path", { class: "traco", d: d, stroke: cor, "stroke-width": atual ? 3 : 2 }, svg);
+      var u = c.pontos[c.pontos.length - 1];
+      if (atual) s("circle", { cx: X(u.k), cy: Y(u.dif), r: 6, fill: "var(--marca-texto)", stroke: "var(--tinta)", "stroke-width": 1.5 }, svg);
+      if (!estreito) texto(svg, X(u.k) + 10, Y(u.dif) + 4, "alta de " + rotMes(c.inicio.slice(0, 7)), { class: atual ? "rot-forte" : "" });
+    });
+    var mira = s("line", { class: "mira", y1: m.t, y2: H - m.b, visibility: "hidden" }, svg), atualK = 0;
+    function marcar(kk, cx, cy) {
+      atualK = Math.max(0, Math.min(36, kk));
+      mira.setAttribute("x1", X(atualK)); mira.setAttribute("x2", X(atualK)); mira.setAttribute("visibility", "visible");
+      var linhas = [atualK + " meses depois do início"];
+      tr.slice().reverse().forEach(function (c) {
+        var p = c.pontos.find(function (q) { return q.k === atualK; });
+        linhas.push("Alta de " + rotMes(c.inicio.slice(0, 7)) + ": " + (p ? sinal(p.dif, 2) + " p.p. (" + num(p.valor, 2) + "% em " + rotMes(p.mes) + ")" : "ainda sem dado"));
+      });
+      if (cx === undefined) { var r = svg.getBoundingClientRect(); cx = r.left + X(atualK) * r.width / W; cy = r.top + m.t; }
+      mostrarDica(linhas, cx, cy);
+    }
+    function kDo(ev) { var r = svg.getBoundingClientRect(), xi = (ev.clientX - r.left) * W / r.width; return Math.round((xi - m.l) / (W - m.l - m.r) * 36); }
+    svg.addEventListener("pointermove", function (ev) { marcar(kDo(ev), ev.clientX, ev.clientY); });
+    svg.addEventListener("pointerdown", function (ev) { marcar(kDo(ev), ev.clientX, ev.clientY); });
+    svg.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse") { mira.setAttribute("visibility", "hidden"); esconderDica(); } });
+    svg.addEventListener("blur", function () { mira.setAttribute("visibility", "hidden"); esconderDica(); });
+    svg.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") { ev.preventDefault(); marcar(atualK + (ev.key === "ArrowRight" ? 1 : -1)); }
+    });
+    svg.addEventListener("focus", function () { if (svg.matches(":focus-visible")) marcar(atualK); });
+    var leg = document.getElementById("ciclos-legenda"); leg.textContent = "";
+    tr.forEach(function (c, j) {
+      var li = el("li"), i = el("i", "linha-leg"); i.style.background = CORES_CICLO[CORES_CICLO.length - n + j];
+      li.appendChild(i);
+      li.appendChild(document.createTextNode("Alta de " + rotMes(c.inicio.slice(0, 7)) + " (+" + num(c.alta_pp, 2) + " p.p. na Selic)" + (j === n - 1 ? ", ciclo atual" : "")));
+      leg.appendChild(li);
+    });
+  }
+
+  // tabela dos ciclos: ordenável
+  var tabCiclos = document.getElementById("tab-ciclos"), ordCiclos = { campo: "inicio", asc: true };
+  function desenharTabCiclos() {
+    var corpo = tabCiclos.tBodies[0]; corpo.textContent = "";
+    var ultimo = D.resposta[D.resposta.length - 1].ciclo;
+    var lista = D.resposta.slice().sort(function (a, b) {
+      var x = a[ordCiclos.campo], y = b[ordCiclos.campo], sgn = ordCiclos.asc ? 1 : -1;
+      if (x === null) return 1; if (y === null) return -1;
+      return (typeof x === "string" ? x.localeCompare(y) : x - y) * sgn;
+    });
+    lista.forEach(function (c) {
+      var tr = el("tr", c.ciclo === ultimo ? "atual" : "");
+      tr.appendChild(el("td", null, rotMes(c.inicio.slice(0, 7))));
+      tr.appendChild(el("td", "num", "+" + num(c.alta_pp, 2)));
+      tr.appendChild(el("td", "num", num(c.inad_base, 2)));
+      tr.appendChild(el("td", "num", num(c.inad_pico, 2)));
+      tr.appendChild(el("td", "num", sinal(c.inad_subiu_pp, 2)));
+      tr.appendChild(el("td", "num", num(c.meses_ate_pico, 0)));
+      tr.appendChild(el("td", "num", sinal(c.ibc_var_12m_pct, 1)));
+      corpo.appendChild(tr);
+    });
+    tabCiclos.querySelectorAll("th[data-campo]").forEach(function (th) {
+      var ativo = th.dataset.campo === ordCiclos.campo;
+      if (ativo) th.setAttribute("aria-sort", ordCiclos.asc ? "ascending" : "descending"); else th.removeAttribute("aria-sort");
+      th.querySelector(".seta").textContent = ativo ? (ordCiclos.asc ? "▲" : "▼") : "";
+    });
+  }
+  tabCiclos.querySelectorAll("th[data-campo]").forEach(function (th) {
+    th.querySelector("button").addEventListener("click", function () {
+      if (ordCiclos.campo === th.dataset.campo) ordCiclos.asc = !ordCiclos.asc;
+      else { ordCiclos.campo = th.dataset.campo; ordCiclos.asc = th.dataset.tipo === "texto"; }
+      desenharTabCiclos();
+    });
+  });
+
+  // ---------- defasagem: colunas de -1 a 1 ----------
+  var hostDef = document.getElementById("graf-def"), indDef = "inadimplencia";
+  var DEF = {
+    inadimplencia: { nome: "inadimplência", sentido: 1, frase: "Quando a Selic sobe, a inadimplência tende a subir depois." },
+    ibc_br: { nome: "IBC-Br", sentido: -1, frase: "Quando a Selic sobe, a atividade tende a crescer menos depois, mas a ligação é fraca." },
+    endividamento: { nome: "endividamento", sentido: -1, frase: "No começo o endividamento sobe junto com a Selic; mais de um ano depois, tende a cair." }
+  };
+  function desenharDef() {
+    var cfg = DEF[indDef];
+    var linhas = D.defasagem.filter(function (d) { return d.indicador === indDef; });
+    var melhor = linhas.reduce(function (a, b) { return b.correlacao * cfg.sentido > a.correlacao * cfg.sentido ? b : a; });
+    var W = Math.max(300, hostDef.clientWidth), estreito = W < 560;
+    var m = { l: 40, r: 10, t: 22, b: 38 }, H = estreito ? 230 : 270;
+    var ticks = [-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75];
+    function Y(v) { return m.t + (1 - (v + 0.75) / 1.5) * (H - m.t - m.b); }
+    var larg = (W - m.l - m.r) / 25;
+    function X(k) { return m.l + k * larg; }
+    hostDef.textContent = "";
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "group", "aria-label": "Correlação por meses de atraso, " + cfg.nome }, hostDef);
+    ticks.forEach(function (t) {
+      s("line", { class: t === 0 ? "zero" : "grade", x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, svg);
+      texto(svg, m.l - 8, Y(t) + 4, num(t, 2), { "text-anchor": "end" });
+    });
+    linhas.forEach(function (d) {
+      var topo = Math.min(Y(d.correlacao), Y(0)), alt = Math.max(1, Math.abs(Y(d.correlacao) - Y(0)));
+      var e = d === melhor;
+      var g = s("g", { tabindex: "0", role: "img", "aria-label": d.defasagem_meses + " meses: correlação " + num(d.correlacao, 2) }, svg);
+      var ret = s("rect", { class: "coluna-svg", x: X(d.defasagem_meses) + larg * 0.14, y: topo, width: larg * 0.72, height: alt, rx: 2,
+        fill: e ? "var(--marca-texto)" : (d.correlacao * cfg.sentido > 0 ? "var(--cobalto)" : "var(--abaixo)"),
+        stroke: e ? "var(--tinta)" : "none", "stroke-width": 1.5 }, g);
+      if (!calmo) { ret.style.transformOrigin = "center " + Y(0) + "px"; ret.style.transformBox = "view-box"; }
+      s("rect", { x: X(d.defasagem_meses), y: m.t, width: larg, height: H - m.t - m.b, fill: "transparent" }, g);
+      var linhasDica = [d.defasagem_meses + (d.defasagem_meses === 1 ? " mês" : " meses") + " depois", "Correlação: " + num(d.correlacao, 2), num(d.meses_comparados, 0) + " meses comparados"];
+      function mostra(ev) { if (ev && ev.clientX !== undefined) mostrarDica(linhasDica, ev.clientX, ev.clientY); else { var r = ret.getBoundingClientRect(); mostrarDica(linhasDica, r.left + r.width / 2, r.top); } }
+      g.addEventListener("pointermove", mostra); g.addEventListener("pointerdown", mostra);
+      g.addEventListener("pointerleave", esconderDica); g.addEventListener("blur", esconderDica);
+      g.addEventListener("focus", function () { mostra(); });
+      if (d.defasagem_meses % (estreito ? 6 : 3) === 0) texto(svg, X(d.defasagem_meses) + larg / 2, H - m.b + 18, String(d.defasagem_meses), { "text-anchor": "middle" });
+    });
+    var ye = melhor.correlacao >= 0 ? Y(melhor.correlacao) - 8 : Y(melhor.correlacao) + 16;
+    texto(svg, X(melhor.defasagem_meses) + larg / 2, ye, num(melhor.correlacao, 2), { class: "rot-forte", "text-anchor": "middle" });
+    texto(svg, W - m.r, H - 2, "meses depois da mudança da Selic", { "text-anchor": "end" });
+    document.getElementById("def-titulo").textContent = "Correlação entre a variação de 12 meses da Selic e a do " + (indDef === "inadimplencia" ? "índice de inadimplência" : cfg.nome) + " k meses depois";
+    var res = document.getElementById("def-resumo"); res.textContent = "";
+    res.appendChild(document.createTextNode(cfg.frase + " Ligação mais forte: "));
+    res.appendChild(el("strong", null, melhor.defasagem_meses + " meses, correlação de " + num(melhor.correlacao, 2)));
+    res.appendChild(document.createTextNode(" (de -1 a 1; perto de 0 = sem ligação)."));
+  }
+  alternar(document.getElementById("esc-def"), function (v) { indDef = v; desenharDef(); });
+
+  // ---------- desenha e redesenha quando a largura muda ----------
+  function tudo() { desenharSerie(); desenharCiclos(); desenharDef(); }
+  tudo(); desenharTabCiclos();
+  var largura = window.innerWidth, espera;
+  window.addEventListener("resize", function () {
+    if (window.innerWidth === largura) return;
+    largura = window.innerWidth; clearTimeout(espera);
+    espera = setTimeout(function () { est.primeira = false; tudo(); }, 150);
+  });
+})();
+</script>
+</body>
+</html>

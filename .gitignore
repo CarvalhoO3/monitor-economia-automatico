@@ -1,0 +1,9 @@
+# banco SQLite montado pelo atualizar.py (recriado a partir da API do BCB)
+dados/
+__pycache__/
+.venv/
+linkedin.txt
+linkedin-imagem.png
+prints-v2/
+.playwright-mcp/
+DESIGN-REGISTRO.md

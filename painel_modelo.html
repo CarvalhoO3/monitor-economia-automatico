@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor da economia: juros, inadimplência e endividamento | Luan Carvalho</title>
+<meta name="description" content="Painel que se atualiza sozinho com a API do Banco Central: a Selic subiu $alta_pp pontos e a inadimplência das pessoas físicas no crédito livre chegou a $inad_atual% em $inad_mes.">
+<meta name="theme-color" content="#ECEEE9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='16' width='6' height='12' fill='%2318202D'/%3E%3Crect x='13' y='9' width='6' height='19' fill='%23F2C230'/%3E%3Crect x='22' y='4' width='6' height='24' fill='%2318202D'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
+<style>
+/* Mesma família visual do portfólio (carvalhoo3.github.io): papel frio, tinta grafite,
+   cobalto para ação e marca-texto amarelo só no dado que importa.
+   Detalhe próprio deste painel: o "carimbo da carga", a ficha da última execução do pipeline. */
+:root {
+  --papel: #ECEEE9;
+  --papel-2: #E1E5DE;
+  --folha: #F7F8F5;
+  --tinta: #18202D;
+  --grafite: #475163;
+  --linha: rgba(24, 32, 45, 0.16);
+  --linha-forte: rgba(24, 32, 45, 0.32);
+  --cobalto: #2B45D8;
+  --cobalto-escuro: #1F34AE;
+  --marca-texto: #F2C230;
+  --abaixo: #7D8696;
+  --faixa-alta: rgba(43, 69, 216, 0.08);
+  --ok: #1E7A4C;
+
+  --fonte: "Schibsted Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --texto: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --pequeno: 0.875rem;
+  --mini: 0.8125rem;
+  --titulo: clamp(1.75rem, 1.3rem + 2vw, 2.75rem);
+  --display: clamp(2.25rem, 1.4rem + 3.6vw, 4.25rem);
+  --numero: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+
+  --margem: clamp(1rem, 0.5rem + 2.6vw, 3rem);
+  --largura: 78rem;
+  --espaco-secao: clamp(3.5rem, 2.5rem + 4vw, 6.5rem);
+  --raio: 6px;
+
+  --saida: cubic-bezier(0.16, 1, 0.3, 1);
+  --rapido: 180ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
+body {
+  margin: 0; background: var(--papel); color: var(--tinta);
+  font-family: var(--fonte); font-size: var(--texto); line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+td.num, .tab { font-variant-numeric: tabular-nums; }
+::selection { background: var(--marca-texto); color: var(--tinta); }
+a { color: var(--cobalto); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { color: var(--cobalto-escuro); text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--cobalto); outline-offset: 3px; border-radius: 2px; }
+h1, h2, h3 { margin: 0; line-height: 1.08; font-weight: 750; letter-spacing: -0.025em; text-wrap: balance; }
+p { margin: 0 0 1em; max-width: 64ch; text-wrap: pretty; }
+.pular { position: absolute; left: 1rem; top: -4rem; z-index: 30; background: var(--tinta); color: var(--papel); padding: 0.75rem 1rem; text-decoration: none; }
+.pular:focus { top: 1rem; color: var(--papel); }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Cabeçalho */
+.cabecalho {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.4rem var(--margem);
+  background: color-mix(in srgb, var(--papel) 86%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--linha);
+}
+.marca { display: inline-flex; align-items: center; gap: 0.55rem; min-height: 44px; color: var(--tinta); text-decoration: none; font-weight: 700; white-space: nowrap; }
+.marca:hover { color: var(--tinta); }
+.marca small { font-size: 1em; font-weight: 500; color: var(--grafite); }
+.cabecalho nav ul { display: flex; margin: 0; padding: 0; list-style: none; }
+.cabecalho nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.7rem; color: var(--tinta); text-decoration: none; font-size: var(--pequeno); font-weight: 550; }
+.cabecalho nav a:hover { color: var(--cobalto); text-decoration: underline; }
+.nav-secao { display: none; }
+@media (min-width: 56rem) { .nav-secao { display: list-item; } }
+@media (max-width: 24rem) { .marca small { display: none; } }
+
+.miolo { max-width: var(--largura); margin: 0 auto; padding: 0 var(--margem); }
+
+/* Topo */
+.topo { padding: clamp(2rem, 1.5rem + 3vw, 4rem) 0 0; }
+.sobrelinha { max-width: none; margin: 0 0 0.9rem; font-size: var(--pequeno); font-weight: 600; color: var(--grafite); }
+.topo h1 { font-size: var(--display); letter-spacing: -0.045em; line-height: 0.98; max-width: 19ch; margin-bottom: 1.1rem; }
+.lide { font-size: clamp(1.0625rem, 0.95rem + 0.6vw, 1.3125rem); line-height: 1.45; max-width: 54ch; }
+.grifo {
+  background: linear-gradient(transparent 58%, var(--marca-texto) 58%, var(--marca-texto) 92%, transparent 92%);
+  padding: 0 0.06em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+
+/* Assinatura: o carimbo da última carga */
+.carimbo {
+  display: grid; gap: 0.75rem; margin: 2rem 0 0; padding: 1rem 1.1rem;
+  background: var(--folha); border: 1px solid var(--linha); border-left: 4px solid var(--tinta); border-radius: var(--raio);
+}
+.carimbo-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+.carimbo-topo strong { font-size: 1.0625rem; }
+.carimbo-topo span { font-size: var(--mini); color: var(--grafite); }
+.carimbo-topo .estado, .estado { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--mini); font-weight: 700; color: var(--ok); }
+.estado::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: currentColor; }
+.carimbo-topo .estado.falha { color: #A3271B; }
+.fichas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.fichas li { display: grid; gap: 0.1rem; padding: 0.55rem 0.7rem; background: var(--papel); border-radius: 4px; font-size: var(--mini); line-height: 1.35; }
+.fichas b { font-size: var(--pequeno); }
+.fichas span { color: var(--grafite); }
+
+/* Indicadores */
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); margin: 2rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--linha); }
+.indicadores li { display: grid; gap: 0.3rem; align-content: start; padding: 1.25rem 1.25rem 1.25rem 0; border-bottom: 1px solid var(--linha); }
+.ind-rotulo { font-size: var(--pequeno); font-weight: 600; color: var(--grafite); }
+.ind-valor { font-size: var(--numero); font-weight: 750; letter-spacing: -0.04em; line-height: 1; }
+.ind-valor small { font-size: 0.5em; letter-spacing: 0; font-weight: 600; margin-left: 0.15em; }
+.ind-var { font-size: var(--pequeno); font-weight: 700; }
+.ind-contexto { font-size: var(--mini); color: var(--grafite); line-height: 1.45; max-width: 30ch; }
+.destaque .ind-valor { background: linear-gradient(transparent 62%, var(--marca-texto) 62%); width: fit-content; padding-right: 0.1em; }
+
+/* Seções */
+.secao { display: grid; gap: 1.25rem 2.5rem; padding-top: var(--espaco-secao); }
+.secao-cabeca .num { display: block; font-size: var(--pequeno); font-weight: 700; color: var(--cobalto); margin-bottom: 0.5rem; }
+.secao-cabeca h2 { font-size: var(--titulo); margin-bottom: 0.9rem; }
+.resposta { font-size: 1.0625rem; line-height: 1.5; max-width: 38ch; }
+.secao-cabeca .apoio { font-size: var(--pequeno); color: var(--grafite); max-width: 40ch; }
+@media (min-width: 62rem) {
+  .secao { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+  .secao-cabeca { position: sticky; top: 5rem; align-self: start; }
+}
+.painel { background: var(--folha); border: 1px solid var(--linha); border-radius: var(--raio); padding: clamp(1rem, 0.75rem + 1vw, 1.5rem); min-width: 0; }
+.painel-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-bottom: 1rem; }
+.painel-titulo { margin: 0 0 0.5rem; font-size: var(--pequeno); font-weight: 650; max-width: none; }
+.painel-titulo span { display: block; font-weight: 450; color: var(--grafite); }
+
+/* Controles */
+.controles { display: grid; gap: 0.6rem; margin-bottom: 1rem; }
+.alternar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.alternar legend { float: left; margin-right: 0.4rem; padding: 0; font-size: var(--mini); font-weight: 650; color: var(--grafite); }
+.chip {
+  min-height: 44px; padding: 0 0.75rem; border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--tinta) 40%, transparent); background: transparent; color: var(--tinta);
+  font: inherit; font-size: var(--mini); font-weight: 600; cursor: pointer;
+  transition: background-color var(--rapido) var(--saida), color var(--rapido) var(--saida), transform var(--rapido) var(--saida), border-color var(--rapido);
+}
+.chip:hover { border-color: var(--tinta); }
+.chip:active { transform: scale(0.97); }
+.chip[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.opcao { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-size: var(--mini); color: var(--grafite); cursor: pointer; }
+.opcao input { width: 1.1rem; height: 1.1rem; accent-color: var(--cobalto); margin: 0; }
+
+/* Gráficos em SVG */
+.grafico { position: relative; width: 100%; }
+.grafico svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.grafico svg:focus-visible { outline-offset: 6px; }
+.grafico text { font-family: var(--fonte); fill: var(--grafite); font-size: 12px; }
+.grafico .rot-forte { fill: var(--tinta); font-weight: 700; font-size: 13px; }
+.grafico .grade { stroke: var(--linha); stroke-width: 1; }
+.grafico .zero { stroke: var(--tinta); stroke-width: 1; }
+.grafico .faixa { fill: var(--faixa-alta); }
+.grafico .traco { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.grafico .mira { stroke: var(--tinta); stroke-width: 1; stroke-dasharray: 3 3; }
+.desenho { stroke-dasharray: var(--comp); stroke-dashoffset: var(--comp); animation: tracar 1100ms var(--saida) forwards; }
+@keyframes tracar { to { stroke-dashoffset: 0; } }
+.coluna-svg { transition: opacity var(--rapido); }
+.resumo { margin: 0.75rem 0 0; font-size: var(--pequeno); color: var(--grafite); max-width: none; }
+.resumo strong { color: var(--tinta); }
+.legenda { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin: 0.75rem 0 0; padding: 0; list-style: none; font-size: var(--mini); color: var(--grafite); }
+.legenda li { display: inline-flex; align-items: center; gap: 0.45rem; }
+.legenda i { display: inline-block; width: 1.1rem; height: 0.7rem; border-radius: 2px; }
+.legenda i.linha-leg { height: 3px; border-radius: 2px; }
+
+/* Dica flutuante */
+.dica {
+  position: fixed; z-index: 40; left: 0; top: 0; pointer-events: none; max-width: min(18rem, calc(100vw - 2rem));
+  padding: 0.6rem 0.75rem; border-radius: var(--raio); background: var(--tinta); color: var(--papel);
+  font-size: var(--mini); line-height: 1.45; box-shadow: 0 8px 24px rgba(24, 32, 45, 0.22);
+  opacity: 0; transition: opacity 120ms;
+}
+.dica.visivel { opacity: 1; }
+.dica b { display: block; font-size: var(--pequeno); margin-bottom: 0.15rem; }
+
+/* Tabelas */
+.tabela-rolagem { overflow: auto; max-height: 30rem; border: 1px solid var(--linha); border-radius: 4px; background: var(--folha); }
+table { width: 100%; border-collapse: collapse; font-size: var(--mini); }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--papel-2); text-align: left; font-weight: 650; color: var(--grafite); line-height: 1.25; padding: 0; border-bottom: 1px solid var(--linha-forte); }
+th button, th .th-texto { display: flex; align-items: center; gap: 0.3rem; width: 100%; min-height: 44px; padding: 0.35rem 0.55rem; text-align: inherit; border: 0; background: transparent; font: inherit; color: inherit; }
+th button { cursor: pointer; }
+th button:hover, th[aria-sort] button { color: var(--tinta); }
+th .seta { display: inline-block; width: 0.8em; font-size: 0.8em; }
+th.num, td.num { text-align: right; }
+th.num button, th.num .th-texto { justify-content: flex-end; }
+td { padding: 0.5rem 0.55rem; border-bottom: 1px solid var(--linha); vertical-align: middle; white-space: nowrap; }
+tbody tr:hover { background: var(--papel); }
+tr.atual td { font-weight: 700; }
+tr.atual td:first-child { box-shadow: inset 4px 0 0 var(--marca-texto); }
+.nota-tabela { margin: 0.75rem 0 0; font-size: 0.75rem; color: var(--grafite); max-width: none; }
+details.ver-tabela { margin-top: 1rem; border-top: 1px solid var(--linha); }
+details.ver-tabela summary { display: flex; align-items: center; min-height: 44px; font-size: var(--pequeno); font-weight: 600; color: var(--cobalto); cursor: pointer; }
+details.ver-tabela summary:hover { text-decoration: underline; }
+
+/* Pipeline */
+.fluxo { display: grid; gap: 0; margin: 0 0 1.25rem; padding: 0; list-style: none; counter-reset: passo; }
+.fluxo li { position: relative; display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 0.75rem; padding: 0 0 1rem; }
+.fluxo li::before {
+  counter-increment: passo; content: counter(passo);
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: var(--tinta); color: var(--papel); font-weight: 700; font-size: var(--pequeno); grid-row: span 2;
+}
+.fluxo li::after { content: ""; position: absolute; left: calc(1.125rem - 1px); top: 2.4rem; bottom: 0.15rem; border-left: 2px dashed var(--linha-forte); }
+.fluxo li:last-child::after { display: none; }
+.fluxo b { display: block; line-height: 1.3; padding-top: 0.35rem; }
+.fluxo span { font-size: var(--pequeno); color: var(--grafite); line-height: 1.45; }
+.fluxo code, .feito code { font-size: 0.85em; background: var(--papel-2); padding: 0.05em 0.3em; border-radius: 3px; }
+.regras { margin: 1rem 0 0; padding-left: 1.1rem; font-size: var(--pequeno); color: var(--grafite); }
+.regras li { margin-bottom: 0.3rem; }
+
+/* Conclusões */
+.achados { margin: 0; padding: 0; list-style: none; counter-reset: achado; display: grid; gap: 0; }
+.achados li { position: relative; padding: 1rem 0 1rem 2.5rem; border-top: 1px solid var(--linha); font-size: var(--pequeno); line-height: 1.55; max-width: 72ch; }
+.achados li::before { counter-increment: achado; content: counter(achado); position: absolute; left: 0; top: 1rem; font-weight: 750; color: var(--cobalto); }
+
+/* Imagens de reserva: aparecem só sem JavaScript */
+.reserva-img { display: block; width: 100%; height: auto; border-radius: 4px; outline: 1px solid rgba(0, 0, 0, 0.1); outline-offset: -1px; }
+.com-js .reserva-img { display: none; }
+
+/* Como foi feito */
+.feito { display: grid; margin: 0; }
+.feito > div { display: grid; gap: 0.2rem 2rem; padding: 1rem 0; border-top: 1px solid var(--linha); }
+.feito > div:last-child { border-bottom: 1px solid var(--linha); }
+.feito dt { font-weight: 700; }
+.feito dd { margin: 0; color: var(--grafite); }
+@media (min-width: 40rem) { .feito > div { grid-template-columns: 9rem 1fr; } }
+.acoes { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
+.botao {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 1.15rem;
+  border: 1.5px solid var(--tinta); border-radius: 999px; color: var(--tinta); background: transparent;
+  font-weight: 600; font-size: var(--pequeno); text-decoration: none;
+  transition: background-color var(--rapido) var(--saida), color var(--rapido) var(--saida), transform var(--rapido) var(--saida);
+}
+.botao:hover { background: var(--tinta); color: var(--papel); text-decoration: none; }
+.botao:active { transform: scale(0.97); }
+.botao-principal { background: var(--cobalto); border-color: var(--cobalto); color: #fff; }
+.botao-principal:hover { background: var(--cobalto-escuro); border-color: var(--cobalto-escuro); color: #fff; }
+.rodape { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; margin-top: var(--espaco-secao); padding: 1.5rem 0 2rem; border-top: 1px solid var(--linha); color: var(--grafite); font-size: var(--mini); }
+.rodape p { margin: 0; max-width: 70ch; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+}
+@media print {
+  .cabecalho, .alternar, .acoes, .opcao { display: none; }
+  .tabela-rolagem { max-height: none; overflow: visible; }
+}
+</style>
+<noscript><style>.so-com-js { display: none !important; }</style></noscript>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="cabecalho">
+  <a class="marca" href="https://carvalhoo3.github.io/" aria-label="Luan Carvalho, voltar ao portfólio">
+    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="16" width="6" height="12" fill="currentColor"/><rect x="13" y="9" width="6" height="19" fill="#F2C230"/><rect x="22" y="4" width="6" height="24" fill="currentColor"/></svg>
+    <span>Luan Carvalho <small>· portfólio</small></span>
+  </a>
+  <nav aria-label="Seções do painel">
+    <ul>
+      <li class="nav-secao"><a href="#serie">Série</a></li>
+      <li class="nav-secao"><a href="#ciclos">Ciclos</a></li>
+      <li class="nav-secao"><a href="#defasagem">Defasagem</a></li>
+      <li class="nav-secao"><a href="#pipeline">Pipeline</a></li>
+      <li><a href="https://github.com/CarvalhoO3/$slug">Código</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="conteudo" class="miolo">
+  <section class="topo" aria-labelledby="titulo">
+    <p class="sobrelinha">Painel que se refaz sozinho toda segunda, com dados do Banco Central</p>
+    <h1 id="titulo">Os juros subiram, e a inadimplência das famílias veio meses depois</h1>
+    <p class="lide">A meta Selic subiu $alta_pp pontos entre $alta_inicio e $alta_fim. No crédito livre das pessoas físicas, a inadimplência foi de $inad_base% para <span class="grifo">$inad_pico% em $inad_pico_mes</span>, $frase_recorde.</p>
+
+    <div class="carimbo" role="group" aria-labelledby="carimbo-titulo">
+      <div class="carimbo-topo">
+        <strong id="carimbo-titulo">Última atualização: $atualizado_em</strong>
+        <span class="estado" id="estado-carga">carga $status_carga</span>
+        <span>$linhas_banco linhas no banco · na última carga: $novas_ultima novas, $revisadas_ultima revisadas, $futuras_ultima datas futuras descartadas</span>
+      </div>
+      <ul class="fichas so-com-js" id="fichas" aria-label="Situação de cada série na última carga"></ul>
+    </div>
+
+    <ul class="indicadores" aria-label="Indicadores mais recentes">
+      <li><span class="ind-rotulo">Meta Selic</span><span class="ind-valor">$selic_atual<small>% a.a.</small></span><span class="ind-var">$selic_var12 ponto em 12 meses</span><span class="ind-contexto">Em $selic_mes. Chegou a $alta_para% em $alta_fim; cortes desde $corte_inicio.</span></li>
+      <li><span class="ind-rotulo">Atividade (IBC-Br dessazonalizado)</span><span class="ind-valor">$ibc_atual</span><span class="ind-var">$ibc_var12% em 12 meses</span><span class="ind-contexto">Em $ibc_mes. Índice, 2002 = 100; pico de $ibc_pico em $ibc_pico_mes.</span></li>
+      <li class="destaque"><span class="ind-rotulo">Inadimplência PF, crédito livre</span><span class="ind-valor">$inad_atual<small>%</small></span><span class="ind-var">$inad_var12 pontos em 12 meses</span><span class="ind-contexto">Em $inad_mes. Parte da carteira com atraso acima de 90 dias.</span></li>
+      <li><span class="ind-rotulo">Endividamento das famílias</span><span class="ind-valor">$endiv_atual<small>%</small></span><span class="ind-var">$endiv_var12 ponto em 12 meses</span><span class="ind-contexto">Em $endiv_mes. Dívida com o sistema financeiro sobre a renda de 12 meses.</span></li>
+    </ul>
+  </section>
+
+  <section class="secao" id="serie" aria-labelledby="s1">
+    <div class="secao-cabeca">
+      <span class="num">Série histórica</span>
+      <h2 id="s1">Como cada indicador andou?</h2>
+      <p class="resposta">Escolha o indicador e o período. As faixas azuis marcam os ciclos de alta da Selic; embaixo, a Selic do mesmo período para comparar.</p>
+      <p class="apoio">A Selic é diária (fica a meta do fim de cada mês). As outras séries são mensais e saem com atraso: o último dado de cada uma aparece no carimbo acima.</p>
+    </div>
+    <div class="painel">
+      <div class="controles so-com-js">
+        <fieldset class="alternar" id="esc-ind">
+          <legend>Indicador</legend>
+          <button type="button" class="chip" data-valor="inadimplencia" aria-pressed="true">Inadimplência</button>
+          <button type="button" class="chip" data-valor="selic" aria-pressed="false">Selic</button>
+          <button type="button" class="chip" data-valor="ibc_br" aria-pressed="false">IBC-Br</button>
+          <button type="button" class="chip" data-valor="endividamento" aria-pressed="false">Endividamento</button>
+        </fieldset>
+        <fieldset class="alternar" id="esc-periodo">
+          <legend>Período</legend>
+          <button type="button" class="chip" data-valor="24" aria-pressed="false">2 anos</button>
+          <button type="button" class="chip" data-valor="60" aria-pressed="true">5 anos</button>
+          <button type="button" class="chip" data-valor="120" aria-pressed="false">10 anos</button>
+          <button type="button" class="chip" data-valor="0" aria-pressed="false">Tudo</button>
+        </fieldset>
+        <label class="opcao"><input type="checkbox" id="mostra-faixas" checked> Marcar os ciclos de alta da Selic</label>
+      </div>
+      <p class="painel-titulo so-com-js" id="serie-titulo"></p>
+      <div class="grafico so-com-js" id="graf-serie"></div>
+      <p class="resumo so-com-js" id="serie-resumo" aria-live="polite"></p>
+      <ul class="legenda so-com-js" id="serie-legenda"></ul>
+      <img class="reserva-img" src="graficos/historico.png" alt="Selic, IBC-Br, inadimplência e endividamento desde 2011, com os ciclos de alta marcados" loading="lazy">
+      <details class="ver-tabela so-com-js">
+        <summary>Ver os números do período em tabela</summary>
+        <div class="tabela-rolagem" tabindex="0" role="region" aria-label="Valores mensais do período, com rolagem">
+          <table id="tab-serie">
+            <caption class="so-leitor">Valores mensais do indicador escolhido e da meta Selic, do mais recente para o mais antigo.</caption>
+            <thead><tr>
+              <th scope="col"><span class="th-texto">Mês</span></th>
+              <th scope="col" class="num"><span class="th-texto" id="tab-serie-col">Valor</span></th>
+              <th scope="col" class="num"><span class="th-texto">Variação em 12 meses</span></th>
+              <th scope="col" class="num"><span class="th-texto">Meta Selic (%)</span></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="secao" id="ciclos" aria-labelledby="s2">
+    <div class="secao-cabeca">
+      <span class="num">Pergunta 1</span>
+      <h2 id="s2">Quanto a Selic subiu, e o que a inadimplência fez depois?</h2>
+      <p class="resposta">No ciclo atual a Selic subiu <strong>$alta_pp pontos</strong> ($alta_de% para $alta_para%). A inadimplência subiu <strong>$inad_subiu pontos</strong> em $inad_meses meses, de $inad_base% para $inad_pico%.</p>
+      <p class="apoio">$frase_anteriores</p>
+    </div>
+    <div class="painel">
+      <p class="painel-titulo">Inadimplência PF no crédito livre depois de cada ciclo de alta<span>Diferença em pontos percentuais contra o mês anterior à primeira alta. Passe o mouse ou toque no gráfico; use as setas no teclado.</span></p>
+      <div class="grafico so-com-js" id="graf-ciclos"></div>
+      <ul class="legenda so-com-js" id="ciclos-legenda"></ul>
+      <img class="reserva-img" src="graficos/ciclos_alta.png" alt="Variação da inadimplência depois de cada ciclo de alta" loading="lazy">
+      <details class="ver-tabela" open>
+        <summary>Os ciclos de alta em tabela</summary>
+        <div class="tabela-rolagem" tabindex="0" role="region" aria-label="Ciclos de alta da Selic, com rolagem">
+          <table id="tab-ciclos">
+            <caption class="so-leitor">Ciclos de alta da Selic desde 2011 e o que aconteceu depois. Use os botões do cabeçalho para ordenar.</caption>
+            <thead><tr>
+              <th scope="col" data-campo="inicio" data-tipo="texto"><button type="button">Primeira alta<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="alta_pp"><button type="button">Alta da Selic (p.p.)<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="inad_base"><button type="button">Inadimplência no início (%)<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="inad_pico"><button type="button">Máxima em 36 meses (%)<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="inad_subiu_pp"><button type="button">Subiu (p.p.)<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="meses_ate_pico"><button type="button">Meses até a máxima<span class="seta" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-campo="ibc_var_12m_pct"><button type="button">IBC-Br em 12 meses (%)<span class="seta" aria-hidden="true"></span></button></th>
+            </tr></thead>
+            <tbody>$tabela_ciclos</tbody>
+          </table>
+        </div>
+        <p class="nota-tabela">Só ciclos que começaram depois de mar/2011, início da série de inadimplência. No ciclo atual a janela vai só até o último dado. Linha marcada: ciclo atual.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="secao" id="defasagem" aria-labelledby="s3">
+    <div class="secao-cabeca">
+      <span class="num">Pergunta 2</span>
+      <h2 id="s3">Em quantos meses o efeito aparece?</h2>
+      <p class="resposta">Na inadimplência, a ligação mais forte com a Selic aparece com <strong>$def_inad_k meses de atraso</strong> (correlação de $def_inad_r).</p>
+      <p class="apoio">Cada coluna compara a mudança de 12 meses da Selic com a mudança de 12 meses do indicador k meses depois. Calculado em SQL com LAG e uma consulta recursiva. A conta mostra quanto as séries andaram juntas; renda, emprego e regras de crédito também mexem na inadimplência.</p>
+    </div>
+    <div class="painel">
+      <div class="controles so-com-js">
+        <fieldset class="alternar" id="esc-def">
+          <legend>Indicador</legend>
+          <button type="button" class="chip" data-valor="inadimplencia" aria-pressed="true">Inadimplência</button>
+          <button type="button" class="chip" data-valor="ibc_br" aria-pressed="false">IBC-Br</button>
+          <button type="button" class="chip" data-valor="endividamento" aria-pressed="false">Endividamento</button>
+        </fieldset>
+      </div>
+      <p class="painel-titulo so-com-js" id="def-titulo"></p>
+      <div class="grafico so-com-js" id="graf-def"></div>
+      <p class="resumo so-com-js" id="def-resumo" aria-live="polite"></p>
+      <img class="reserva-img" src="graficos/defasagem.png" alt="Correlação entre a Selic e a inadimplência por meses de atraso" loading="lazy">
+    </div>
+  </section>
+
+  <section class="secao" id="pipeline" aria-labelledby="s4">
+    <div class="secao-cabeca">
+      <span class="num">Engenharia</span>
+      <h2 id="s4">Como este painel se atualiza sozinho</h2>
+      <p class="resposta">Toda segunda-feira uma automação baixa só o que mudou na API do Banco Central, confere, grava e refaz as contas e o painel.</p>
+      <p class="apoio">Se uma série chega com problema, nada dela é gravado e a automação para sem publicar. Execuções registradas no banco local: $execucoes.</p>
+    </div>
+    <div class="painel">
+      <ol class="fluxo">
+        <li><b>Agenda (GitHub Actions)</b><span>Roda toda segunda às 9h (horário de Brasília) ou com um clique.</span></li>
+        <li><b>Download incremental: <code>atualizar.py</code></b><span>Pede à API SGS só a parte nova de cada série, mais uma janela de revisão (o IBC-Br dessazonalizado é revisto inteiro). Tempo limite de 30 s e até 4 tentativas.</span></li>
+        <li><b>Conferência</b><span>Data válida, valor numérico, sem repetição, sem buraco nos meses, dentro da faixa esperada. Datas no futuro são descartadas.</span></li>
+        <li><b>SQLite com upsert</b><span>Insere o novo, atualiza o que o Banco Central revisou e registra a carga (novas, revisadas, alertas).</span></li>
+        <li><b>Análise: <code>analise.py</code></b><span>8 consultas SQL (janelas, LAG, consulta recursiva), gráficos, números do texto e este painel. A automação salva o resultado no repositório.</span></li>
+      </ol>
+      <div class="tabela-rolagem" tabindex="0" role="region" aria-label="Última carga por série, com rolagem">
+        <table>
+          <caption class="so-leitor">Resultado da última carga, série por série.</caption>
+          <thead><tr>
+            <th scope="col"><span class="th-texto">Série (código SGS)</span></th>
+            <th scope="col"><span class="th-texto">Situação</span></th>
+            <th scope="col" class="num"><span class="th-texto">Recebidas</span></th>
+            <th scope="col" class="num"><span class="th-texto">Novas</span></th>
+            <th scope="col" class="num"><span class="th-texto">Revisadas</span></th>
+            <th scope="col" class="num"><span class="th-texto">Último dado</span></th>
+            <th scope="col" class="num"><span class="th-texto">Linhas no banco</span></th>
+          </tr></thead>
+          <tbody>$tabela_carga</tbody>
+        </table>
+      </div>
+      <p class="nota-tabela">A meta Selic vem preenchida até a próxima reunião do Copom; por isso a carga descarta datas depois de hoje.</p>
+    </div>
+  </section>
+
+  <section class="secao" id="achados" aria-labelledby="s5">
+    <div class="secao-cabeca">
+      <span class="num">Resumo</span>
+      <h2 id="s5">O que os dados dizem</h2>
+      <p class="apoio">Frases geradas pelo analise.py a cada atualização, com os números da última carga.</p>
+    </div>
+    <ol class="achados">
+      <li>$achado1</li>
+      <li>$achado2</li>
+      <li>$achado3</li>
+      <li>$achado4</li>
+      <li>$achado5</li>
+      <li>$achado6</li>
+    </ol>
+  </section>
+
+  <section class="secao" id="como-foi-feito" aria-labelledby="s6">
+    <div class="secao-cabeca">
+      <span class="num">Método</span>
+      <h2 id="s6">Como foi feito</h2>
+      <p class="apoio">Os números desta página saem dos arquivos em resultados/, gerados pelas consultas SQL da pasta sql/.</p>
+    </div>
+    <div>
+      <dl class="feito">
+        <div><dt>Fonte</dt><dd>Sistema Gerenciador de Séries Temporais (SGS) do Banco Central do Brasil, pela API pública: meta Selic (432), IBC-Br com ajuste sazonal (24364), inadimplência das pessoas físicas no crédito livre (21112) e endividamento das famílias com o SFN (29037).</dd></div>
+        <div><dt>Licença</dt><dd>Open Database License (ODbL), conforme as páginas de cada série no <a href="https://dadosabertos.bcb.gov.br/dataset/21112-inadimplencia-da-carteira-de-credito-com-recursos-livres---pessoas-fisicas---total">Portal de Dados Abertos do BC</a>. O BC permite reproduzir o conteúdo citando a fonte (<a href="https://www.bcb.gov.br/acessoinformacao/direitosautorais">direitos autorais</a>).</dd></div>
+        <div><dt>Período</dt><dd>Selic e IBC-Br desde $inicio_serie; inadimplência desde $inicio_inad; endividamento desde jan/05. Última carga em $atualizado_em.</dd></div>
+        <div><dt>Ciclos</dt><dd>Um ciclo de alta é a sequência de decisões do Copom que subiram a meta, sem corte no meio (pausas não encerram o ciclo). Achado com LAG e soma acumulada em SQL.</dd></div>
+        <div><dt>Cuidados</dt><dd>Correlação não é causa: renda, emprego, regras de crédito e a pandemia também mexem nesses números. O IBC-Br dessazonalizado e o endividamento são revistos pelo BC, então valores antigos podem mudar a cada carga. Análise de dados históricos, sem recomendação de investimento.</dd></div>
+      </dl>
+      <div class="acoes">
+        <a class="botao botao-principal" href="https://github.com/CarvalhoO3/$slug">Ver o código no GitHub</a>
+        <a class="botao" href="https://carvalhoo3.github.io/">Voltar ao portfólio</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="rodape">
+    <p>Fonte: Banco Central do Brasil, SGS (dados abertos, licença ODbL). Análise de dados históricos, sem recomendação de investimento.</p>
+    <p>Luan Carvalho · Python (requests, pandas, matplotlib) · SQL (SQLite) · GitHub Actions</p>
+  </footer>
+</main>
+
+<div class="dica" id="dica" aria-hidden="true"></div>
+
+<script id="dados" type="application/json">$dados_json</script>
+<script>
+(function () {
+  "use strict";
+  document.documentElement.classList.add("com-js");
+  var D = JSON.parse(document.getElementById("dados").textContent);
+  var calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  // ---------- formatação ----------
+  function num(v, casas) {
+    if (v === null || v === undefined || isNaN(v)) return "sem dado";
+    return v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  }
+  function sinal(v, casas) { return v === null || v === undefined ? "sem dado" : (v > 0 ? "+" : "") + num(v, casas); }
+  var MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  function rotMes(m) { var p = m.split("-"); return MESES[+p[1] - 1] + "/" + p[0].slice(2); }
+  function mesIdx(m) { return +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1); }
+  function el(tag, cls, texto) { var e = document.createElement(tag); if (cls) e.className = cls; if (texto !== undefined) e.textContent = texto; return e; }
+  function s(tag, attrs, pai) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (pai) pai.appendChild(e);
+    return e;
+  }
+  function texto(pai, x, y, t, attrs) { var e = s("text", attrs || {}, pai); e.setAttribute("x", x); e.setAttribute("y", y); e.textContent = t; return e; }
+
+  // passos "redondos" para o eixo y
+  function marcas(min, max, quantas) {
+    var bruto = (max - min) / quantas, mag = Math.pow(10, Math.floor(Math.log10(bruto)));
+    var passo = [1, 2, 2.5, 5, 10].map(function (f) { return f * mag; }).find(function (p) { return p >= bruto; });
+    var ini = Math.floor(min / passo) * passo, fim = Math.ceil(max / passo) * passo, saida = [];
+    for (var v = ini; v <= fim + passo / 2; v += passo) saida.push(+v.toFixed(6));
+    return saida;
+  }
+
+  // ---------- dica flutuante ----------
+  var dica = document.getElementById("dica");
+  function mostrarDica(linhas, x, y) {
+    dica.textContent = "";
+    linhas.forEach(function (l, i) { dica.appendChild(el(i === 0 ? "b" : "div", null, l)); });
+    dica.classList.add("visivel");
+    var w = dica.offsetWidth, h = dica.offsetHeight;
+    var left = Math.min(Math.max(8, x - w / 2), window.innerWidth - w - 8);
+    var top = y - h - 14; if (top < 64) top = y + 24;
+    dica.style.transform = "translate(" + Math.round(left) + "px," + Math.round(top) + "px)";
+  }
+  function esconderDica() { dica.classList.remove("visivel"); }
+  window.addEventListener("scroll", esconderDica, { passive: true });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") esconderDica(); });
+
+  function alternar(grupo, aoMudar) {
+    var botoes = grupo.querySelectorAll(".chip");
+    botoes.forEach(function (b) {
+      b.addEventListener("click", function () {
+        botoes.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+        aoMudar(b.dataset.valor);
+      });
+    });
+  }
+
+  // ---------- carimbo: uma ficha por série ----------
+  var NOMES = { 432: "Meta Selic", 24364: "IBC-Br", 21112: "Inadimplência PF", 29037: "Endividamento" };
+  var fichas = document.getElementById("fichas");
+  D.carga.forEach(function (c) {
+    var li = el("li");
+    li.appendChild(el("b", null, NOMES[c.codigo] + " (" + c.codigo + ")"));
+    li.appendChild(el("span", null, (c.status === "ok" ? "ok" : "falhou") + " · último dado " + rotMes(c.ultima_data)));
+    li.appendChild(el("span", null, num(c.novas || 0, 0) + " novas, " + num(c.revisadas || 0, 0) + " revisadas"));
+    fichas.appendChild(li);
+  });
+  if (D.carga.some(function (c) { return c.status !== "ok"; })) document.getElementById("estado-carga").classList.add("falha");
+
+  // ---------- dados mensais ----------
+  var COL = { selic: 1, ibc_br: 2, inadimplencia: 3, endividamento: 4 };
+  var IND = {
+    selic: { nome: "Meta Selic", unidade: "% ao ano", fmt: function (v) { return num(v, 2) + "%"; }, varFmt: function (v) { return sinal(v, 2) + " p.p."; }, degrau: true, pct: false },
+    ibc_br: { nome: "IBC-Br com ajuste sazonal", unidade: "índice, 2002 = 100", fmt: function (v) { return num(v, 1); }, varFmt: function (v) { return sinal(v, 1) + "%"; }, degrau: false, pct: true },
+    inadimplencia: { nome: "Inadimplência das pessoas físicas, crédito livre", unidade: "% da carteira", fmt: function (v) { return num(v, 2) + "%"; }, varFmt: function (v) { return sinal(v, 2) + " p.p."; }, degrau: false, pct: false },
+    endividamento: { nome: "Endividamento das famílias com o SFN", unidade: "% da renda de 12 meses", fmt: function (v) { return num(v, 1) + "%"; }, varFmt: function (v) { return sinal(v, 1) + " p.p."; }, degrau: false, pct: false }
+  };
+  var porMes = {};
+  D.mensal.forEach(function (r) { porMes[r[0]] = r; });
+  function valor(mes, ind) { var r = porMes[mes]; return r ? r[COL[ind]] : null; }
+  function var12(mes, ind) {
+    var i = mesIdx(mes) - 12, m = String(Math.floor(i / 12)) + "-" + String(i % 12 + 1).padStart(2, "0");
+    var a = valor(mes, ind), b = valor(m, ind);
+    if (a === null || b === null) return null;
+    return IND[ind].pct ? 100 * (a / b - 1) : a - b;
+  }
+  var FAIXAS = D.ciclos.filter(function (c) { return c.direcao === "alta"; }).map(function (c) {
+    return [mesIdx(c.primeira_decisao.slice(0, 7)), mesIdx(c.ultima_decisao.slice(0, 7))];
+  });
+
+  // ---------- gráfico de linha com Selic embaixo (mesmo eixo x, escalas y separadas) ----------
+  var est = { ind: "inadimplencia", meses: 60, faixas: true, primeira: true };
+  var hostSerie = document.getElementById("graf-serie");
+
+  function desenharSerie() {
+    var ind = est.ind, cfg = IND[ind];
+    var todos = D.mensal.filter(function (r) { return r[COL[ind]] !== null; });
+    var fimIdx = mesIdx(D.mensal[D.mensal.length - 1][0]);
+    var iniIdx = est.meses ? fimIdx - est.meses + 1 : mesIdx(todos[0][0]);
+    var pts = todos.filter(function (r) { return mesIdx(r[0]) >= iniIdx; }).map(function (r) { return { i: mesIdx(r[0]), mes: r[0], v: r[COL[ind]] }; });
+    var comSelic = ind !== "selic";
+    var selic = D.mensal.filter(function (r) { return mesIdx(r[0]) >= iniIdx; }).map(function (r) { return { i: mesIdx(r[0]), mes: r[0], v: r[1] }; });
+
+    var W = Math.max(300, hostSerie.clientWidth), estreito = W < 560;
+    var m = { l: 46, r: estreito ? 14 : 22, t: 14 }, H1 = estreito ? 220 : 290, gap = 34, H2 = comSelic ? (estreito ? 72 : 92) : 0;
+    var H = m.t + H1 + 26 + (comSelic ? gap + H2 + 22 : 0);
+    var x0 = iniIdx, x1 = fimIdx;
+    function X(i) { return m.l + (i - x0) / Math.max(1, x1 - x0) * (W - m.l - m.r); }
+    var vals = pts.map(function (p) { return p.v; });
+    var vmin = Math.min.apply(null, vals), vmax = Math.max.apply(null, vals);
+    if (ind === "selic") vmin = 0;
+    var folga = (vmax - vmin) * 0.08 || 1;
+    var ticks = marcas(vmin - (ind === "selic" ? 0 : folga), vmax + folga, estreito ? 4 : 5);
+    var y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    function Y(v) { return m.t + (1 - (v - y0) / (y1 - y0)) * H1; }
+    var sTop = m.t + H1 + 26 + gap, sMax = Math.max.apply(null, selic.map(function (p) { return p.v; }));
+    var sTicks = marcas(0, sMax, 2);
+    function YS(v) { return sTop + (1 - v / sTicks[sTicks.length - 1]) * H2; }
+
+    hostSerie.textContent = "";
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "img", tabindex: "0",
+      "aria-label": cfg.nome + ", " + rotMes(pts[0].mes) + " a " + rotMes(pts[pts.length - 1].mes) + ". Use as setas para percorrer os meses." }, hostSerie);
+
+    if (est.faixas) FAIXAS.forEach(function (f) {
+      var a = Math.max(f[0], x0), b = Math.min(f[1], x1);
+      if (b < x0 || a > x1) return;
+      s("rect", { class: "faixa", x: X(a), y: m.t, width: Math.max(2, X(b) - X(a)), height: H1 }, svg);
+      if (comSelic) s("rect", { class: "faixa", x: X(a), y: sTop, width: Math.max(2, X(b) - X(a)), height: H2 }, svg);
+    });
+    ticks.forEach(function (t) {
+      s("line", { class: "grade", x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, svg);
+      texto(svg, m.l - 8, Y(t) + 4, num(t, t % 1 ? 1 : 0), { "text-anchor": "end" });
+    });
+    // anos no eixo x
+    var anos = (x1 - x0) / 12, passoAno = anos > 14 ? (estreito ? 5 : 3) : anos > 6 ? (estreito ? 2 : 1) : 1;
+    for (var a = Math.ceil(x0 / 12); a * 12 <= x1; a++) {
+      if (a % passoAno) continue;
+      var xa = X(a * 12);
+      s("line", { class: "grade", x1: xa, x2: xa, y1: m.t + H1, y2: m.t + H1 + 5 }, svg);
+      texto(svg, xa, m.t + H1 + 19, String(a), { "text-anchor": "middle" });
+    }
+    function caminho(lista, fy, degrau) {
+      var d = "";
+      lista.forEach(function (p, k) {
+        if (k === 0) d += "M" + X(p.i) + "," + fy(p.v);
+        else if (degrau) d += "H" + X(p.i) + "V" + fy(p.v);
+        else d += "L" + X(p.i) + "," + fy(p.v);
+      });
+      return d;
+    }
+    var linha = s("path", { class: "traco", d: caminho(pts, Y, cfg.degrau), stroke: ind === "selic" ? "var(--tinta)" : "var(--cobalto)" }, svg);
+    if (est.primeira && !calmo) { var comp = linha.getTotalLength(); linha.style.setProperty("--comp", comp); linha.classList.add("desenho"); }
+    est.primeira = false;
+    var ult = pts[pts.length - 1];
+    s("circle", { cx: X(ult.i), cy: Y(ult.v), r: 6, fill: "var(--marca-texto)", stroke: "var(--tinta)", "stroke-width": 1.5 }, svg);
+    texto(svg, X(ult.i) - 10, Y(ult.v) - 12, cfg.fmt(ult.v), { class: "rot-forte", "text-anchor": "end" });
+
+    if (comSelic) {
+      texto(svg, m.l, sTop - 10, "Meta Selic (% ao ano), mesmo período", { class: "rot-forte", style: "font-size:12px" });
+      sTicks.forEach(function (t) {
+        s("line", { class: "grade", x1: m.l, x2: W - m.r, y1: YS(t), y2: YS(t) }, svg);
+        texto(svg, m.l - 8, YS(t) + 4, num(t, 0), { "text-anchor": "end" });
+      });
+      s("path", { class: "traco", d: caminho(selic, YS, true), stroke: "var(--tinta)", "stroke-width": 1.75 }, svg);
+    }
+
+    // mira (mouse, toque e teclado)
+    var mira = s("line", { class: "mira", y1: m.t, y2: comSelic ? sTop + H2 : m.t + H1, visibility: "hidden" }, svg);
+    var ponto = s("circle", { r: 5, fill: "var(--cobalto)", stroke: "var(--folha)", "stroke-width": 2, visibility: "hidden" }, svg);
+    var pontoS = s("circle", { r: 4, fill: "var(--tinta)", stroke: "var(--folha)", "stroke-width": 2, visibility: "hidden" }, svg);
+    var atual = pts.length - 1;
+    function marcar(k, cx, cy) {
+      atual = Math.max(0, Math.min(pts.length - 1, k));
+      var p = pts[atual], sv = valor(p.mes, "selic");
+      mira.setAttribute("x1", X(p.i)); mira.setAttribute("x2", X(p.i)); mira.setAttribute("visibility", "visible");
+      ponto.setAttribute("cx", X(p.i)); ponto.setAttribute("cy", Y(p.v)); ponto.setAttribute("visibility", "visible");
+      if (comSelic && sv !== null) { pontoS.setAttribute("cx", X(p.i)); pontoS.setAttribute("cy", YS(sv)); pontoS.setAttribute("visibility", "visible"); }
+      var v12 = var12(p.mes, ind);
+      var linhas = [rotMes(p.mes), cfg.nome + ": " + cfg.fmt(p.v)];
+      if (v12 !== null) linhas.push("Em 12 meses: " + cfg.varFmt(v12));
+      if (comSelic && sv !== null) linhas.push("Meta Selic: " + num(sv, 2) + "%");
+      if (cx === undefined) { var r = svg.getBoundingClientRect(); cx = r.left + X(p.i) * r.width / W; cy = r.top + Y(p.v) * r.height / H; }
+      mostrarDica(linhas, cx, cy);
+    }
+    function soltar() { [mira, ponto, pontoS].forEach(function (e) { e.setAttribute("visibility", "hidden"); }); esconderDica(); }
+    function perto(ev) {
+      var r = svg.getBoundingClientRect(), xi = (ev.clientX - r.left) * W / r.width;
+      var i = x0 + (xi - m.l) / (W - m.l - m.r) * (x1 - x0), melhor = 0;
+      pts.forEach(function (p, k) { if (Math.abs(p.i - i) < Math.abs(pts[melhor].i - i)) melhor = k; });
+      return melhor;
+    }
+    svg.addEventListener("pointermove", function (ev) { marcar(perto(ev), ev.clientX, ev.clientY); });
+    svg.addEventListener("pointerdown", function (ev) { marcar(perto(ev), ev.clientX, ev.clientY); });
+    svg.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse") soltar(); });
+    svg.addEventListener("blur", soltar);
+    svg.addEventListener("keydown", function (ev) {
+      var mapa = { ArrowLeft: -1, ArrowRight: 1, PageDown: -12, PageUp: 12 };
+      if (ev.key in mapa) { ev.preventDefault(); marcar(atual + mapa[ev.key]); }
+      else if (ev.key === "Home") { ev.preventDefault(); marcar(0); }
+      else if (ev.key === "End") { ev.preventDefault(); marcar(pts.length - 1); }
+    });
+    svg.addEventListener("focus", function () { if (svg.matches(":focus-visible")) marcar(atual); });
+
+    // textos
+    document.getElementById("serie-titulo").textContent = cfg.nome + " (" + cfg.unidade + ")";
+    var prim = pts[0], dif = cfg.pct ? 100 * (ult.v / prim.v - 1) : ult.v - prim.v;
+    var maxP = pts.reduce(function (a, b) { return b.v > a.v ? b : a; });
+    var res = document.getElementById("serie-resumo"); res.textContent = "";
+    res.appendChild(document.createTextNode("De " + rotMes(prim.mes) + " a " + rotMes(ult.mes) + ": "));
+    res.appendChild(el("strong", null, cfg.fmt(prim.v) + " para " + cfg.fmt(ult.v) + " (" + cfg.varFmt(dif) + ")"));
+    res.appendChild(document.createTextNode(". Máxima do período: " + cfg.fmt(maxP.v) + " em " + rotMes(maxP.mes) + "."));
+    var leg = document.getElementById("serie-legenda"); leg.textContent = "";
+    function itemLeg(estilo, t) { var li = el("li"), i = el("i", estilo.cls || ""); i.style.background = estilo.cor; li.appendChild(i); li.appendChild(document.createTextNode(t)); leg.appendChild(li); }
+    itemLeg({ cor: ind === "selic" ? "var(--tinta)" : "var(--cobalto)", cls: "linha-leg" }, cfg.nome);
+    if (comSelic) itemLeg({ cor: "var(--tinta)", cls: "linha-leg" }, "Meta Selic (gráfico de baixo)");
+    if (est.faixas) itemLeg({ cor: "var(--faixa-alta)" }, "ciclo de alta da Selic");
+    itemLeg({ cor: "var(--marca-texto)" }, "último dado");
+
+    // tabela do período
+    document.getElementById("tab-serie-col").textContent = cfg.nome.split(" com ")[0] + " (" + cfg.unidade + ")";
+    var corpo = document.querySelector("#tab-serie tbody"); corpo.textContent = "";
+    pts.slice().reverse().forEach(function (p) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, rotMes(p.mes)));
+      tr.appendChild(el("td", "num", cfg.fmt(p.v)));
+      var v12 = var12(p.mes, ind);
+      tr.appendChild(el("td", "num", v12 === null ? "sem dado" : cfg.varFmt(v12)));
+      tr.appendChild(el("td", "num", num(valor(p.mes, "selic"), 2)));
+      corpo.appendChild(tr);
+    });
+  }
+  alternar(document.getElementById("esc-ind"), function (v) { est.ind = v; est.primeira = true; desenharSerie(); });
+  alternar(document.getElementById("esc-periodo"), function (v) { est.meses = +v; est.primeira = true; desenharSerie(); });
+  document.getElementById("mostra-faixas").addEventListener("change", function (e) { est.faixas = e.target.checked; desenharSerie(); });
+
+  // ---------- ciclos de alta: trajetórias ----------
+  var hostCiclos = document.getElementById("graf-ciclos");
+  var CORES_CICLO = ["#9AA2AE", "var(--grafite)", "var(--cobalto)"];
+  function desenharCiclos() {
+    var tr = D.trajetorias, n = tr.length;
+    var W = Math.max(300, hostCiclos.clientWidth), estreito = W < 560;
+    var m = { l: 40, r: estreito ? 12 : 120, t: 14, b: 34 }, H = estreito ? 260 : 300;
+    var todos = []; tr.forEach(function (c) { c.pontos.forEach(function (p) { todos.push(p.dif); }); });
+    var ticks = marcas(Math.min(0, Math.min.apply(null, todos)), Math.max.apply(null, todos), 4);
+    var y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    function X(k) { return m.l + k / 36 * (W - m.l - m.r); }
+    function Y(v) { return m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b); }
+    hostCiclos.textContent = "";
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "img", tabindex: "0",
+      "aria-label": "Variação da inadimplência depois de cada ciclo de alta, de 0 a 36 meses. Use as setas para percorrer os meses." }, hostCiclos);
+    ticks.forEach(function (t) {
+      s("line", { class: t === 0 ? "zero" : "grade", x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, svg);
+      texto(svg, m.l - 8, Y(t) + 4, sinal(t, t % 1 ? 1 : 0), { "text-anchor": "end" });
+    });
+    for (var k = 0; k <= 36; k += 6) texto(svg, X(k), H - m.b + 18, String(k), { "text-anchor": "middle" });
+    texto(svg, X(36), H - 2, "meses depois", { "text-anchor": "end" });
+    tr.forEach(function (c, j) {
+      var cor = CORES_CICLO[CORES_CICLO.length - n + j], atual = j === n - 1;
+      var d = c.pontos.map(function (p, q) { return (q ? "L" : "M") + X(p.k) + "," + Y(p.dif); }).join("");
+      s("path", { class: "traco", d: d, stroke: cor, "stroke-width": atual ? 3 : 2 }, svg);
+      var u = c.pontos[c.pontos.length - 1];
+      if (atual) s("circle", { cx: X(u.k), cy: Y(u.dif), r: 6, fill: "var(--marca-texto)", stroke: "var(--tinta)", "stroke-width": 1.5 }, svg);
+      if (!estreito) texto(svg, X(u.k) + 10, Y(u.dif) + 4, "alta de " + rotMes(c.inicio.slice(0, 7)), { class: atual ? "rot-forte" : "" });
+    });
+    var mira = s("line", { class: "mira", y1: m.t, y2: H - m.b, visibility: "hidden" }, svg), atualK = 0;
+    function marcar(kk, cx, cy) {
+      atualK = Math.max(0, Math.min(36, kk));
+      mira.setAttribute("x1", X(atualK)); mira.setAttribute("x2", X(atualK)); mira.setAttribute("visibility", "visible");
+      var linhas = [atualK + " meses depois do início"];
+      tr.slice().reverse().forEach(function (c) {
+        var p = c.pontos.find(function (q) { return q.k === atualK; });
+        linhas.push("Alta de " + rotMes(c.inicio.slice(0, 7)) + ": " + (p ? sinal(p.dif, 2) + " p.p. (" + num(p.valor, 2) + "% em " + rotMes(p.mes) + ")" : "ainda sem dado"));
+      });
+      if (cx === undefined) { var r = svg.getBoundingClientRect(); cx = r.left + X(atualK) * r.width / W; cy = r.top + m.t; }
+      mostrarDica(linhas, cx, cy);
+    }
+    function kDo(ev) { var r = svg.getBoundingClientRect(), xi = (ev.clientX - r.left) * W / r.width; return Math.round((xi - m.l) / (W - m.l - m.r) * 36); }
+    svg.addEventListener("pointermove", function (ev) { marcar(kDo(ev), ev.clientX, ev.clientY); });
+    svg.addEventListener("pointerdown", function (ev) { marcar(kDo(ev), ev.clientX, ev.clientY); });
+    svg.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse") { mira.setAttribute("visibility", "hidden"); esconderDica(); } });
+    svg.addEventListener("blur", function () { mira.setAttribute("visibility", "hidden"); esconderDica(); });
+    svg.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") { ev.preventDefault(); marcar(atualK + (ev.key === "ArrowRight" ? 1 : -1)); }
+    });
+    svg.addEventListener("focus", function () { if (svg.matches(":focus-visible")) marcar(atualK); });
+    var leg = document.getElementById("ciclos-legenda"); leg.textContent = "";
+    tr.forEach(function (c, j) {
+      var li = el("li"), i = el("i", "linha-leg"); i.style.background = CORES_CICLO[CORES_CICLO.length - n + j];
+      li.appendChild(i);
+      li.appendChild(document.createTextNode("Alta de " + rotMes(c.inicio.slice(0, 7)) + " (+" + num(c.alta_pp, 2) + " p.p. na Selic)" + (j === n - 1 ? ", ciclo atual" : "")));
+      leg.appendChild(li);
+    });
+  }
+
+  // tabela dos ciclos: ordenável
+  var tabCiclos = document.getElementById("tab-ciclos"), ordCiclos = { campo: "inicio", asc: true };
+  function desenharTabCiclos() {
+    var corpo = tabCiclos.tBodies[0]; corpo.textContent = "";
+    var ultimo = D.resposta[D.resposta.length - 1].ciclo;
+    var lista = D.resposta.slice().sort(function (a, b) {
+      var x = a[ordCiclos.campo], y = b[ordCiclos.campo], sgn = ordCiclos.asc ? 1 : -1;
+      if (x === null) return 1; if (y === null) return -1;
+      return (typeof x === "string" ? x.localeCompare(y) : x - y) * sgn;
+    });
+    lista.forEach(function (c) {
+      var tr = el("tr", c.ciclo === ultimo ? "atual" : "");
+      tr.appendChild(el("td", null, rotMes(c.inicio.slice(0, 7))));
+      tr.appendChild(el("td", "num", "+" + num(c.alta_pp, 2)));
+      tr.appendChild(el("td", "num", num(c.inad_base, 2)));
+      tr.appendChild(el("td", "num", num(c.inad_pico, 2)));
+      tr.appendChild(el("td", "num", sinal(c.inad_subiu_pp, 2)));
+      tr.appendChild(el("td", "num", num(c.meses_ate_pico, 0)));
+      tr.appendChild(el("td", "num", sinal(c.ibc_var_12m_pct, 1)));
+      corpo.appendChild(tr);
+    });
+    tabCiclos.querySelectorAll("th[data-campo]").forEach(function (th) {
+      var ativo = th.dataset.campo === ordCiclos.campo;
+      if (ativo) th.setAttribute("aria-sort", ordCiclos.asc ? "ascending" : "descending"); else th.removeAttribute("aria-sort");
+      th.querySelector(".seta").textContent = ativo ? (ordCiclos.asc ? "▲" : "▼") : "";
+    });
+  }
+  tabCiclos.querySelectorAll("th[data-campo]").forEach(function (th) {
+    th.querySelector("button").addEventListener("click", function () {
+      if (ordCiclos.campo === th.dataset.campo) ordCiclos.asc = !ordCiclos.asc;
+      else { ordCiclos.campo = th.dataset.campo; ordCiclos.asc = th.dataset.tipo === "texto"; }
+      desenharTabCiclos();
+    });
+  });
+
+  // ---------- defasagem: colunas de -1 a 1 ----------
+  var hostDef = document.getElementById("graf-def"), indDef = "inadimplencia";
+  var DEF = {
+    inadimplencia: { nome: "inadimplência", sentido: 1, frase: "Quando a Selic sobe, a inadimplência tende a subir depois." },
+    ibc_br: { nome: "IBC-Br", sentido: -1, frase: "Quando a Selic sobe, a atividade tende a crescer menos depois, mas a ligação é fraca." },
+    endividamento: { nome: "endividamento", sentido: -1, frase: "No começo o endividamento sobe junto com a Selic; mais de um ano depois, tende a cair." }
+  };
+  function desenharDef() {
+    var cfg = DEF[indDef];
+    var linhas = D.defasagem.filter(function (d) { return d.indicador === indDef; });
+    var melhor = linhas.reduce(function (a, b) { return b.correlacao * cfg.sentido > a.correlacao * cfg.sentido ? b : a; });
+    var W = Math.max(300, hostDef.clientWidth), estreito = W < 560;
+    var m = { l: 40, r: 10, t: 22, b: 38 }, H = estreito ? 230 : 270;
+    var ticks = [-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75];
+    function Y(v) { return m.t + (1 - (v + 0.75) / 1.5) * (H - m.t - m.b); }
+    var larg = (W - m.l - m.r) / 25;
+    function X(k) { return m.l + k * larg; }
+    hostDef.textContent = "";
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "group", "aria-label": "Correlação por meses de atraso, " + cfg.nome }, hostDef);
+    ticks.forEach(function (t) {
+      s("line", { class: t === 0 ? "zero" : "grade", x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, svg);
+      texto(svg, m.l - 8, Y(t) + 4, num(t, 2), { "text-anchor": "end" });
+    });
+    linhas.forEach(function (d) {
+      var topo = Math.min(Y(d.correlacao), Y(0)), alt = Math.max(1, Math.abs(Y(d.correlacao) - Y(0)));
+      var e = d === melhor;
+      var g = s("g", { tabindex: "0", role: "img", "aria-label": d.defasagem_meses + " meses: correlação " + num(d.correlacao, 2) }, svg);
+      var ret = s("rect", { class: "coluna-svg", x: X(d.defasagem_meses) + larg * 0.14, y: topo, width: larg * 0.72, height: alt, rx: 2,
+        fill: e ? "var(--marca-texto)" : (d.correlacao * cfg.sentido > 0 ? "var(--cobalto)" : "var(--abaixo)"),
+        stroke: e ? "var(--tinta)" : "none", "stroke-width": 1.5 }, g);
+      if (!calmo) { ret.style.transformOrigin = "center " + Y(0) + "px"; ret.style.transformBox = "view-box"; }
+      s("rect", { x: X(d.defasagem_meses), y: m.t, width: larg, height: H - m.t - m.b, fill: "transparent" }, g);
+      var linhasDica = [d.defasagem_meses + (d.defasagem_meses === 1 ? " mês" : " meses") + " depois", "Correlação: " + num(d.correlacao, 2), num(d.meses_comparados, 0) + " meses comparados"];
+      function mostra(ev) { if (ev && ev.clientX !== undefined) mostrarDica(linhasDica, ev.clientX, ev.clientY); else { var r = ret.getBoundingClientRect(); mostrarDica(linhasDica, r.left + r.width / 2, r.top); } }
+      g.addEventListener("pointermove", mostra); g.addEventListener("pointerdown", mostra);
+      g.addEventListener("pointerleave", esconderDica); g.addEventListener("blur", esconderDica);
+      g.addEventListener("focus", function () { mostra(); });
+      if (d.defasagem_meses % (estreito ? 6 : 3) === 0) texto(svg, X(d.defasagem_meses) + larg / 2, H - m.b + 18, String(d.defasagem_meses), { "text-anchor": "middle" });
+    });
+    var ye = melhor.correlacao >= 0 ? Y(melhor.correlacao) - 8 : Y(melhor.correlacao) + 16;
+    texto(svg, X(melhor.defasagem_meses) + larg / 2, ye, num(melhor.correlacao, 2), { class: "rot-forte", "text-anchor": "middle" });
+    texto(svg, W - m.r, H - 2, "meses depois da mudança da Selic", { "text-anchor": "end" });
+    document.getElementById("def-titulo").textContent = "Correlação entre a variação de 12 meses da Selic e a do " + (indDef === "inadimplencia" ? "índice de inadimplência" : cfg.nome) + " k meses depois";
+    var res = document.getElementById("def-resumo"); res.textContent = "";
+    res.appendChild(document.createTextNode(cfg.frase + " Ligação mais forte: "));
+    res.appendChild(el("strong", null, melhor.defasagem_meses + " meses, correlação de " + num(melhor.correlacao, 2)));
+    res.appendChild(document.createTextNode(" (de -1 a 1; perto de 0 = sem ligação)."));
+  }
+  alternar(document.getElementById("esc-def"), function (v) { indDef = v; desenharDef(); });
+
+  // ---------- desenha e redesenha quando a largura muda ----------
+  function tudo() { desenharSerie(); desenharCiclos(); desenharDef(); }
+  tudo(); desenharTabCiclos();
+  var largura = window.innerWidth, espera;
+  window.addEventListener("resize", function () {
+    if (window.innerWidth === largura) return;
+    largura = window.innerWidth; clearTimeout(espera);
+    espera = setTimeout(function () { est.primeira = false; tudo(); }, 150);
+  });
+})();
+</script>
+</body>
+</html>

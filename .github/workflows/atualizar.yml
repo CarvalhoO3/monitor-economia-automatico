@@ -1,0 +1,57 @@
+# Atualiza as séries do Banco Central toda semana e salva os resultados no repositório.
+# Roda toda segunda-feira às 12h UTC (9h em Brasília) e também com o botão "Run workflow".
+name: Atualizar monitor da economia
+
+on:
+  schedule:
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-monitor
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      # O banco SQLite fica fora do Git (pasta dados/). O cache guarda o banco entre
+      # as execuções para a carga ser incremental; sem cache, o atualizar.py baixa tudo.
+      - name: Recuperar o banco da execução anterior
+        uses: actions/cache@v4
+        with:
+          path: dados/monitor.sqlite
+          key: banco-${{ github.run_id }}
+          restore-keys: banco-
+
+      - name: Baixar e conferir as séries (para aqui se a validação falhar)
+        run: python atualizar.py
+
+      - name: Refazer consultas, gráficos e painel
+        run: python analise.py
+
+      - name: Salvar os resultados no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add resultados graficos painel.html README.md
+          if git diff --cached --quiet; then
+            echo "Nada mudou desde a última execução."
+          else
+            git commit -m "Atualiza dados do Banco Central ($(date -u +%Y-%m-%d))"
+            git push
+          fi
