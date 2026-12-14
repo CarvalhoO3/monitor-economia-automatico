@@ -1,5 +1,5 @@
 ﻿codigo,nome,executado_em,status,pedido_desde,recebidas,novas,revisadas,futuras_descartadas,alertas,ultima_data,linhas_no_banco,execucoes_registradas
-432,Meta Selic definida pelo Copom,2026-12-07T17:52:58+00:00,ok,2026-10-01,70,0,0,2,,2026-12-07,8742,2
-21112,"Inadimplência das pessoas físicas, crédito livre",2026-12-07T17:52:58+00:00,ok,2024-10-01,25,0,0,0,,2026-10-01,188,2
-24364,IBC-Br com ajuste sazonal,2026-12-07T17:52:58+00:00,ok,2003-01-01,285,0,0,0,,2026-09-01,285,2
-29037,Endividamento das famílias com o SFN (RNDBF),2026-12-07T17:52:58+00:00,ok,2024-09-01,25,0,0,0,,2026-09-01,261,2
+432,Meta Selic definida pelo Copom,2026-12-14T18:48:18+00:00,ok,2003-01-01,8793,8749,0,44,,2026-12-14,8749,1
+21112,"Inadimplência das pessoas físicas, crédito livre",2026-12-14T18:48:18+00:00,ok,2003-01-01,188,188,0,0,,2026-10-01,188,1
+24364,IBC-Br com ajuste sazonal,2026-12-14T18:48:18+00:00,ok,2003-01-01,286,286,0,0,,2026-10-01,286,1
+29037,Endividamento das famílias com o SFN (RNDBF),2026-12-14T18:48:18+00:00,ok,2003-01-01,261,261,0,0,,2026-09-01,261,1
