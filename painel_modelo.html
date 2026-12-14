@@ -279,7 +279,7 @@ details.ver-tabela summary:hover { text-decoration: underline; }
 <main id="conteudo" class="miolo">
   <section class="topo" aria-labelledby="titulo">
     <p class="sobrelinha">Painel que se refaz sozinho toda segunda, com dados do Banco Central</p>
-    <h1 id="titulo">Os juros subiram, e a inadimplência das famílias veio meses depois</h1>
+    <h1 id="titulo">Selic e inadimplência das famílias: com quantos meses de distância andam juntas</h1>
     <p class="lide">A meta Selic subiu $alta_pp pontos entre $alta_inicio e $alta_fim. No crédito livre das pessoas físicas, a inadimplência foi de $inad_base% para <span class="grifo">$inad_pico% em $inad_pico_mes</span>, $frase_recorde.</p>
 
     <div class="carimbo" role="group" aria-labelledby="carimbo-titulo">
@@ -293,7 +293,7 @@ details.ver-tabela summary:hover { text-decoration: underline; }
 
     <ul class="indicadores" aria-label="Indicadores mais recentes">
       <li><span class="ind-rotulo">Meta Selic</span><span class="ind-valor">$selic_atual<small>% a.a.</small></span><span class="ind-var">$selic_var12 ponto em 12 meses</span><span class="ind-contexto">Em $selic_mes. Chegou a $alta_para% em $alta_fim; cortes desde $corte_inicio.</span></li>
-      <li><span class="ind-rotulo">Atividade (IBC-Br dessazonalizado)</span><span class="ind-valor">$ibc_atual</span><span class="ind-var">$ibc_var12% em 12 meses</span><span class="ind-contexto">Em $ibc_mes. Índice, 2002 = 100; pico de $ibc_pico em $ibc_pico_mes.</span></li>
+      <li><span class="ind-rotulo">Atividade (IBC-Br dessazonalizado)</span><span class="ind-valor">$ibc_atual</span><span class="ind-var">$ibc_var12% em 12 meses</span><span class="ind-contexto">Em $ibc_mes. Índice; pico de $ibc_pico em $ibc_pico_mes.</span></li>
       <li class="destaque"><span class="ind-rotulo">Inadimplência PF, crédito livre</span><span class="ind-valor">$inad_atual<small>%</small></span><span class="ind-var">$inad_var12 pontos em 12 meses</span><span class="ind-contexto">Em $inad_mes. Parte da carteira com atraso acima de 90 dias.</span></li>
       <li><span class="ind-rotulo">Endividamento das famílias</span><span class="ind-valor">$endiv_atual<small>%</small></span><span class="ind-var">$endiv_var12 ponto em 12 meses</span><span class="ind-contexto">Em $endiv_mes. Dívida com o sistema financeiro sobre a renda de 12 meses.</span></li>
     </ul>
@@ -384,8 +384,8 @@ details.ver-tabela summary:hover { text-decoration: underline; }
   <section class="secao" id="defasagem" aria-labelledby="s3">
     <div class="secao-cabeca">
       <span class="num">Pergunta 2</span>
-      <h2 id="s3">Em quantos meses o efeito aparece?</h2>
-      <p class="resposta">Na inadimplência, a ligação mais forte com a Selic aparece com <strong>$def_inad_k meses de atraso</strong> (correlação de $def_inad_r).</p>
+      <h2 id="s3">Com quantos meses de distância as séries andam mais juntas?</h2>
+      <p class="resposta">A correlação é mais forte quando a inadimplência é comparada com a Selic de <strong>$def_inad_k meses antes</strong> ($def_inad_r).</p>
       <p class="apoio">Cada coluna compara a mudança de 12 meses da Selic com a mudança de 12 meses do indicador k meses depois. Calculado em SQL com LAG e uma consulta recursiva. A conta mostra quanto as séries andaram juntas; renda, emprego e regras de crédito também mexem na inadimplência.</p>
     </div>
     <div class="painel">
@@ -466,7 +466,7 @@ details.ver-tabela summary:hover { text-decoration: underline; }
         <div><dt>Licença</dt><dd>Open Database License (ODbL), conforme as páginas de cada série no <a href="https://dadosabertos.bcb.gov.br/dataset/21112-inadimplencia-da-carteira-de-credito-com-recursos-livres---pessoas-fisicas---total">Portal de Dados Abertos do BC</a>. O BC permite reproduzir o conteúdo citando a fonte (<a href="https://www.bcb.gov.br/acessoinformacao/direitosautorais">direitos autorais</a>).</dd></div>
         <div><dt>Período</dt><dd>Selic e IBC-Br desde $inicio_serie; inadimplência desde $inicio_inad; endividamento desde jan/05. Última carga em $atualizado_em.</dd></div>
         <div><dt>Ciclos</dt><dd>Um ciclo de alta é a sequência de decisões do Copom que subiram a meta, sem corte no meio (pausas não encerram o ciclo). Achado com LAG e soma acumulada em SQL.</dd></div>
-        <div><dt>Cuidados</dt><dd>Correlação não é causa: renda, emprego, regras de crédito e a pandemia também mexem nesses números. O IBC-Br dessazonalizado e o endividamento são revistos pelo BC, então valores antigos podem mudar a cada carga. Análise de dados históricos, sem recomendação de investimento.</dd></div>
+        <div><dt>Cuidados</dt><dd>Renda, emprego e regras de crédito mudaram no período, e houve a pandemia; nada disso está nesta base, então a conta não separa o peso dos juros do peso dessas mudanças. O IBC-Br dessazonalizado e o endividamento são revistos pelo BC, então valores antigos podem mudar a cada carga. Análise de dados históricos, sem recomendação de investimento.</dd></div>
       </dl>
       <div class="acoes">
         <a class="botao botao-principal" href="https://github.com/CarvalhoO3/$slug">Ver o código no GitHub</a>
@@ -560,7 +560,7 @@ details.ver-tabela summary:hover { text-decoration: underline; }
   var COL = { selic: 1, ibc_br: 2, inadimplencia: 3, endividamento: 4 };
   var IND = {
     selic: { nome: "Meta Selic", unidade: "% ao ano", fmt: function (v) { return num(v, 2) + "%"; }, varFmt: function (v) { return sinal(v, 2) + " p.p."; }, degrau: true, pct: false },
-    ibc_br: { nome: "IBC-Br com ajuste sazonal", unidade: "índice, 2002 = 100", fmt: function (v) { return num(v, 1); }, varFmt: function (v) { return sinal(v, 1) + "%"; }, degrau: false, pct: true },
+    ibc_br: { nome: "IBC-Br com ajuste sazonal", unidade: "índice", fmt: function (v) { return num(v, 1); }, varFmt: function (v) { return sinal(v, 1) + "%"; }, degrau: false, pct: true },
     inadimplencia: { nome: "Inadimplência das pessoas físicas, crédito livre", unidade: "% da carteira", fmt: function (v) { return num(v, 2) + "%"; }, varFmt: function (v) { return sinal(v, 2) + " p.p."; }, degrau: false, pct: false },
     endividamento: { nome: "Endividamento das famílias com o SFN", unidade: "% da renda de 12 meses", fmt: function (v) { return num(v, 1) + "%"; }, varFmt: function (v) { return sinal(v, 1) + " p.p."; }, degrau: false, pct: false }
   };

@@ -2,13 +2,13 @@
 
 [Versão em português](README.md)
 
-Brazil's Selic policy rate went from 10.50% to 15.00% between Sep 2024 and Jun 2025. The default rate on non-earmarked household credit was 5.65% before the first hike and reached 8.20% in Oct 2026, the highest level since the series began in Mar 2011. Historically, rate changes show up in defaults about 7 months later.
+Brazil's Selic policy rate went from 10.50% to 15.00% between Sep 2024 and Jun 2025. The default rate on non-earmarked household credit was 5.65% before the first hike and reached 8.20% in Oct 2026, the highest level since the series began in Mar 2011. Historically, the correlation is strongest when defaults are compared with the Selic from 7 months earlier.
 
 The [live dashboard](https://carvalhoo3.github.io/monitor-economia-automatico/painel.html) (in Portuguese) rebuilds itself every Monday.
 
 ![Selic and household default rate since 2022](graficos/ciclo_atual.png)
 
-Question: when the central bank raises rates, how long until households start falling behind on their loans? Figures below are from the 07 Dec 2026 load and come from `resultados/numeros.json`.
+Question: do household defaults track rate hikes, and with how many months of lag? Figures below are from the 07 Dec 2026 load and come from `resultados/numeros.json`.
 
 ## What runs every Monday
 
@@ -22,7 +22,7 @@ Out of 25 lags tested, 7 months has the highest correlation: 0.71 over 176 month
 
 ## Data and license
 
-Banco Central do Brasil, SGS. Each series page on the [BCB open data portal](https://dadosabertos.bcb.gov.br/dataset/21112-inadimplencia-da-carteira-de-credito-com-recursos-livres---pessoas-fisicas---total) lists the Open Data Commons Open Database License (ODbL). Historical analysis only, not investment advice.
+Banco Central do Brasil, SGS. Each series page on the [BCB open data portal](https://dadosabertos.bcb.gov.br/dataset/21112-inadimplencia-da-carteira-de-credito-com-recursos-livres---pessoas-fisicas---total) lists the Open Data Commons Open Database License (ODbL). The derived data published here (the CSVs in `resultados/` and the figures embedded in `painel.html`) stay under the same license, the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Historical analysis only, not investment advice.
 
 ## How to run
 

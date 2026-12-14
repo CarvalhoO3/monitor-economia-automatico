@@ -1,6 +1,6 @@
 """
-Monitor da economia: como o aperto dos juros aparece na atividade, na
-inadimplência e no endividamento das famílias.
+Monitor da economia: como o aperto dos juros se relaciona com a atividade,
+a inadimplência e o endividamento das famílias.
 
 O que faz (depois do atualizar.py):
 1. Abre dados/monitor.sqlite, cria a visão mensal (sql/00) e roda as consultas

@@ -2,13 +2,13 @@
 
 [English version](README.en.md)
 
-A Selic subiu de 10,50% para 15,00% entre set/24 e jun/25. A inadimplência das pessoas físicas no crédito livre estava em 5,65% antes da primeira alta e chegou a 8,20% em out/26, o maior nível desde que a série começou, em mar/11. No histórico, a mudança dos juros aparece na inadimplência com uns 7 meses de atraso.
+A Selic subiu de 10,50% para 15,00% entre set/24 e jun/25. A inadimplência das pessoas físicas no crédito livre estava em 5,65% antes da primeira alta e chegou a 8,20% em out/26, o maior nível desde que a série começou, em mar/11. No histórico, a correlação é mais forte quando a inadimplência é comparada com a Selic de 7 meses antes.
 
 Quem quiser ver sem rodar nada tem o [painel online](https://carvalhoo3.github.io/monitor-economia-automatico/painel.html), que se refaz sozinho toda segunda-feira.
 
 ![Meta Selic e inadimplência das pessoas físicas desde 2022, com o ciclo de alta sombreado](graficos/ciclo_atual.png)
 
-A pergunta que guiou o projeto: quando o Banco Central sobe os juros, quanto tempo leva para as famílias começarem a atrasar as dívidas? Os números desta página são da carga de 07/12/2026 e saem de `resultados/numeros.json`.
+A pergunta que guiou o projeto: a inadimplência das famílias acompanha as altas dos juros, e com quantos meses de distância? Os números desta página são da carga de 07/12/2026 e saem de `resultados/numeros.json`.
 
 ## O que o robô faz toda segunda
 
@@ -121,7 +121,7 @@ O painel abre pelo `index.html` ou com `python -m http.server 8000`. `python atu
 | Inadimplência das pessoas físicas, crédito livre | 21112 | % da carteira com atraso acima de 90 dias, desde mar/11 | [dadosabertos.bcb.gov.br](https://dadosabertos.bcb.gov.br/dataset/21112-inadimplencia-da-carteira-de-credito-com-recursos-livres---pessoas-fisicas---total) |
 | Endividamento das famílias com o SFN | 29037 | % da renda de 12 meses, desde jan/05 | [dadosabertos.bcb.gov.br](https://dadosabertos.bcb.gov.br/dataset/29037-endividamento-das-familias-com-o-sistema-financeiro-nacional-em-relacao-a-renda-acumulada-dos) |
 
-Os dados vêm do Sistema Gerenciador de Séries Temporais (SGS) do Banco Central do Brasil, pela API `api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados?formato=json`. As páginas das séries no Portal de Dados Abertos do BC trazem a licença Open Data Commons Open Database License (ODbL), que permite reuso citando a fonte.
+Os dados vêm do Sistema Gerenciador de Séries Temporais (SGS) do Banco Central do Brasil, pela API `api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados?formato=json`. As páginas das séries no Portal de Dados Abertos do BC trazem a licença Open Data Commons Open Database License (ODbL), que permite reuso citando a fonte. Os dados derivados publicados aqui (os CSVs de `resultados/` e os números embutidos no `painel.html`) seguem sob a mesma licença, a [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 
 ## Se fosse para o BigQuery
 
